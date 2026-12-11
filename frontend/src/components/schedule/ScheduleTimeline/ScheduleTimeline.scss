@@ -1,0 +1,24 @@
+.schedule-timeline {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lesson-row {
+  display: grid;
+  gap: 8px;
+}
+
+.lesson-row.overlap {
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+}
+
+.schedule-timeline > .date-nav {
+  margin-bottom: 24px;
+}
+
+@media (max-width: 640px) {
+  .schedule-timeline > .date-nav {
+    margin-bottom: 6px;
+  }
+}

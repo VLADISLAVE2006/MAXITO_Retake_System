@@ -1,0 +1,148 @@
+.schedule-details .planner-card .ant-card-body {
+  padding: 16px;
+}
+
+.schedule-details h2 {
+  margin: 10px 0 12px;
+  line-height: 1.3;
+}
+
+.schedule-detail-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.schedule-detail-controls .ant-btn,
+.schedule-date-actions .ant-btn,
+.schedule-date-link {
+  min-height: 38px;
+  height: auto;
+  padding: 6px 8px;
+  border-radius: 9px;
+  box-shadow: none;
+  white-space: normal;
+  font-weight: 500;
+}
+
+.schedule-detail-controls .ant-btn-variant-filled,
+.schedule-date-actions .ant-btn-variant-filled {
+  background: var(--tag-grey);
+}
+
+.schedule-details dl {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.schedule-details dl div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.schedule-details dt,
+.schedule-load .schedule-card-line span:first-child,
+.schedule-date-option,
+.schedule-date-note,
+.schedule-date-confirmation p {
+  color: var(--text-main);
+}
+
+.schedule-details dd {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.schedule-load {
+  display: grid;
+  gap: 8px;
+  border-block: 1px solid var(--stroke-main);
+  margin-block: 12px;
+  padding-block: 12px 8px;
+}
+
+.schedule-load .schedule-card-line span:last-child {
+  font-weight: 500;
+}
+
+.schedule-date-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schedule-date-option {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-height: 68px;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--tag-grey);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.schedule-date-option:hover {
+  background: var(--background-darker);
+  color: var(--text-main);
+}
+
+.schedule-date-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-strong);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.schedule-date-note {
+  margin-top: 12px;
+}
+
+.schedule-date-confirmation h3 {
+  margin: 20px 0 10px;
+  font-size: 16px;
+}
+
+.schedule-date-actions {
+  display: grid;
+  gap: 12px;
+  margin-top: 50px;
+}
+
+.schedule-date-link {
+  display: grid;
+  place-items: center;
+  background: var(--accent-main);
+  color: var(--background-main);
+  text-align: center;
+  text-decoration: none;
+}
+
+.schedule-date-link:hover {
+  color: var(--background-main);
+}
+
+@media (max-width: 1000px) {
+  .schedule-details {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 640px) {
+  .schedule-details {
+    grid-column: 1;
+  }
+}

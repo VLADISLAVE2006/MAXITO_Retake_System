@@ -1,0 +1,1 @@
+export { SubjectPage } from "./SubjectPage";

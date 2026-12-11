@@ -1,0 +1,22 @@
+.schedule-options {
+  display: grid;
+  gap: 12px;
+}
+
+.course-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.schedule-options .ant-checkbox-wrapper > span:last-child {
+  flex: 1;
+}
+
+.status-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}

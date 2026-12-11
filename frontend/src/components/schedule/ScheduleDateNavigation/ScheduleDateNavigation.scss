@@ -1,0 +1,27 @@
+.date-nav {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  border: 1px solid var(--stroke-main);
+  background: var(--tag-grey);
+  border-radius: 10px;
+}
+
+.date-nav .ant-btn[aria-pressed] {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 0;
+}
+
+.date-nav .ant-btn[aria-pressed="true"] {
+  font-size: 17px;
+  font-weight: 750;
+}
+
+.date-nav .ant-btn-icon {
+  color: var(--accent-main);
+}
+
+.date-nav .ant-btn:disabled .ant-btn-icon {
+  color: inherit;
+}

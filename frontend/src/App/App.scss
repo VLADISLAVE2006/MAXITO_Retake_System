@@ -1,0 +1,55 @@
+:root {
+  font-family: Onest, "Segoe UI", Arial, sans-serif;
+  color: var(--text-strong);
+  background: var(--background-darker);
+  font-synthesis: none;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+p {
+  margin: 0;
+}
+a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+
+.schedule-card-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ant-btn .ant-wave {
+  display: none;
+}
+
+.shell {
+  width: min(1200px, calc(100% - 48px));
+  margin-inline: auto;
+}
+
+.page {
+  padding-block: 22px 36px;
+}
+
+.page .breadcrumb {
+  font-size: inherit;
+  margin-bottom: 22px;
+}
+
+@media (max-width: 760px) {
+  .shell {
+    width: calc(100% - 32px);
+  }
+}

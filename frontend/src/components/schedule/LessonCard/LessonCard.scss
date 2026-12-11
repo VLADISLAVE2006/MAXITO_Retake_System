@@ -1,0 +1,42 @@
+.lesson-card.ant-card {
+  border-radius: 15px;
+  box-shadow: 0 1px 3px #0001;
+}
+
+.lesson-card .ant-card-body {
+  padding: 14px;
+}
+
+.lesson-card .schedule-card-line:first-child {
+  font-size: 12px;
+}
+
+.lesson-card h3 {
+  margin: 12px 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.lesson-card h3 .ant-btn {
+  padding: 0;
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
+  color: inherit;
+  font: inherit;
+}
+
+.lesson-card h3 .ant-btn:hover {
+  color: var(--accent-main);
+}
+
+.lesson-footer {
+  border-top: 1px solid var(--stroke-main);
+  padding-top: 11px;
+}
+
+.lesson-footer span:last-child {
+  color: var(--text-main);
+  margin-inline-start: auto;
+}

@@ -1,0 +1,13 @@
+.schedule-break {
+  border: 1px solid var(--stroke-main);
+  border-radius: 10px;
+  padding: 6px 14px;
+  color: var(--text-main);
+  font-size: 13px;
+}
+
+.schedule-break span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

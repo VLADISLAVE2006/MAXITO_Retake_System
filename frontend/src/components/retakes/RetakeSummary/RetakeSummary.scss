@@ -1,0 +1,72 @@
+.summary {
+  grid-area: summary;
+  width: min(100%, 420px);
+  justify-self: center;
+  padding-top: 76px;
+}
+
+.summary-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 16px;
+}
+
+.summary-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+
+.summary-label span:last-child {
+  color: var(--text-main);
+  font-size: 14px;
+  padding-inline-end: 8px;
+  white-space: nowrap;
+}
+
+.summary-progress {
+  --progress-radius: 10px;
+  --progress-inset: 2px;
+
+  display: flex;
+  padding: var(--progress-inset);
+  background: var(--background-darker);
+  border-radius: var(--progress-radius);
+}
+
+.summary-progress .ant-progress {
+  line-height: 1;
+}
+
+.schedule-action {
+  margin-top: 122px;
+  text-align: center;
+}
+
+.schedule-action .ant-btn {
+  min-height: 38px;
+  height: auto;
+  padding-inline: clamp(12px, 2vw, 35px);
+  font-weight: 600;
+  white-space: normal;
+  box-shadow: none;
+}
+
+.schedule-action p {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-main);
+}
+
+@media (max-width: 760px) {
+  .summary {
+    padding: 0;
+  }
+  .schedule-action {
+    margin-top: 24px;
+  }
+}

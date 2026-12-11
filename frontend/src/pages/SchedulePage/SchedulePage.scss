@@ -1,0 +1,116 @@
+.schedule-page {
+  padding: 32px clamp(16px, 2.2vw, 27px) 48px;
+  min-height: calc(100svh - 128px);
+  background: var(--background-main);
+  border-radius: 10px;
+}
+
+.schedule-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 24px;
+}
+
+.schedule-heading h1 {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.schedule-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(14px, 2vw, 24px);
+}
+
+.schedule-stack {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.schedule-page .lesson-row.overlap {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.schedule-grid > .schedule-stack {
+  gap: 18px;
+}
+
+.planner-card.ant-card {
+  border-radius: 12px;
+}
+
+.planner-card .ant-card-body {
+  padding: 16px;
+}
+
+.planner-card .ant-card-head {
+  padding-inline: 16px;
+}
+
+.planner-card h2 {
+  font-size: 21px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
+.schedule-page .ant-tag {
+  border-radius: 20px;
+  padding: 1px 8px;
+  margin-inline-end: 4px;
+}
+
+.schedule-page .ant-tag:last-child {
+  margin-inline-end: 0;
+}
+
+.planner-empty {
+  grid-column: span 2;
+  margin-top: 10px;
+  color: var(--text-main);
+}
+
+.planner-empty .ant-empty-image {
+  height: 62px;
+}
+
+@media (max-width: 1000px) {
+  .schedule-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .planner-empty {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 640px) {
+  .schedule-page {
+    padding-top: 20px;
+  }
+  .schedule-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .planner-empty {
+    grid-column: 1;
+  }
+  .schedule-heading h1 {
+    font-size: 19px;
+  }
+}
+
+.schedule-back {
+  display: inline-flex;
+  flex: 0 0 32px;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: inherit;
+}
+
+.schedule-back:hover {
+  background: var(--background-darker);
+}

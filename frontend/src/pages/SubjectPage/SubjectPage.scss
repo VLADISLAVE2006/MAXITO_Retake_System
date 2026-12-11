@@ -1,0 +1,88 @@
+.subject-page {
+  padding: 32px clamp(16px, 2.2vw, 27px) 36px;
+  min-height: calc(100svh - 128px);
+  background: var(--background-main);
+  border-radius: 10px;
+}
+.subject-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 32px;
+}
+.subject-heading h1 {
+  font-size: 22px;
+  font-weight: 600;
+}
+.subject-back {
+  display: inline-flex;
+  flex: 0 0 32px;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: inherit;
+}
+.subject-back:hover {
+  background: var(--background-darker);
+}
+
+.subject-schedule {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(24px, 6vw, 78px);
+  margin: clamp(32px, 6vw, 80px) clamp(0px, 2vw, 27px) 0;
+}
+
+.subject-slots {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+}
+.subject-slot-action {
+  margin-bottom: 26px;
+}
+.subject-slot-action > .ant-btn,
+.subject-booked {
+  min-height: 42px;
+}
+.subject-booked {
+  display: grid;
+  place-items: center;
+  padding: 6px 12px;
+  background: var(--accent-main);
+  color: var(--background-main);
+  border-radius: 10px;
+  font-weight: 600;
+}
+.subject-slot-action > p:not(.subject-booked) {
+  margin-top: 8px;
+  color: var(--text-main);
+}
+.subject-empty {
+  margin-block: 40px;
+}
+
+@media (max-width: 700px) {
+  .subject-page {
+    padding-top: 20px;
+  }
+  .subject-schedule {
+    grid-template-columns: minmax(0, 1fr);
+    margin-inline: 0;
+  }
+  .subject-slot-action {
+    margin-bottom: 4px;
+  }
+}
+
+.subject-page .lesson-card .ant-tag,
+.subject-page .slot-note .ant-tag {
+  border-radius: 20px;
+  padding: 1px 8px;
+}
+
+.subject-page .lesson-card .ant-tag:not(:last-child) {
+  margin-inline-end: 4px;
+}

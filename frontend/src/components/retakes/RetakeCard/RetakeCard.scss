@@ -1,0 +1,93 @@
+.retake-card.ant-card {
+  background: var(--tag-grey);
+  border: 1px solid var(--stroke-darker);
+  border-radius: 16px;
+  color: inherit;
+}
+
+.retake-card.booked {
+  background: var(--background-main);
+  border-color: var(--stroke-main);
+  box-shadow: 0 4px 4px #0002;
+}
+
+.retake-card .ant-card-body {
+  padding: 16px 14px;
+}
+
+.retake-details,
+.retake-badges,
+.retake-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.retake-details {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  min-height: 23px;
+}
+
+.retake-badges .ant-tag {
+  margin: 0;
+  padding: 1px 8px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.retake-badges .type-tag {
+  background: var(--tag-grey);
+  color: var(--text-main);
+}
+
+.retake-details time {
+  font-size: 12px;
+  white-space: pre;
+}
+
+.retake-card h2 {
+  margin: 13px 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.retake-footer {
+  min-height: 34px;
+  padding-top: 12px;
+  border-top: 1px solid var(--stroke-darker);
+}
+
+.booked .retake-footer {
+  border-color: var(--stroke-main);
+}
+
+.teacher {
+  margin-inline-start: auto;
+  color: var(--text-main);
+  text-align: end;
+}
+
+.retake-card {
+  position: relative;
+}
+.retake-card-link,
+.retake-card-link:hover {
+  color: inherit;
+  text-decoration: none;
+}
+.retake-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+}
+.retake-card-link:focus-visible {
+  outline: none;
+}
+.retake-card-link:focus-visible::after {
+  outline: 2px solid var(--accent-main);
+  outline-offset: 2px;
+}

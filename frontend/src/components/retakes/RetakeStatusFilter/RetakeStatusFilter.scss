@@ -1,0 +1,15 @@
+.retake-status-filter.ant-select {
+  height: 40px;
+  padding-inline: 15px 17px;
+}
+
+.retake-status-filter:not(.ant-select-open):has(input:focus-visible) {
+  outline: 2px solid var(--accent-main);
+  outline-offset: 2px;
+}
+
+.retake-filter-popup.ant-select-dropdown {
+  border: 1px solid var(--stroke-main);
+  padding: 8px;
+  box-shadow: none;
+}

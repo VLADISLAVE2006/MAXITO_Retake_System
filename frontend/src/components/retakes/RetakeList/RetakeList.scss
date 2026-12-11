@@ -1,0 +1,44 @@
+.retake-items {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 16px;
+}
+
+.retake-toolbar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.retake-toolbar .ant-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.retake-toolbar .ant-btn {
+  height: 40px;
+  box-shadow: none;
+}
+
+.retake-toolbar .ant-btn,
+.retake-toolbar .ant-select {
+  color: var(--text-main);
+}
+
+@media (max-width: 760px) {
+  .retake-toolbar {
+    margin-bottom: 16px;
+  }
+}
+
+@media (max-width: 400px) {
+  .retake-toolbar {
+    flex-direction: column;
+  }
+}
+
+.retake-toolbar {
+  position: relative;
+}

@@ -1,0 +1,1 @@
+export { SlotCard } from "./SlotCard";
