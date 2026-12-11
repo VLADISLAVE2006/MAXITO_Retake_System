@@ -15,6 +15,10 @@ Docs are local at `node_modules/vite-plus/docs` or online at https://viteplus.de
 
 <!--VITE PLUS END-->
 
+## Formatting
+
+After editing frontend files, run `vp fmt <file>...` from `frontend/` with the paths of the files you changed that Oxfmt supports.
+
 ## Скиллы фронтенда
 
 - Используйте Impeccable для проектирования экранов и UI-ревью.
