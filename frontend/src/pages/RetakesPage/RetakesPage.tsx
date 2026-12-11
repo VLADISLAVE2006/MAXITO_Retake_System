@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Breadcrumb, Button, Modal } from "antd";
 import { useNavigate } from "react-router";
-import { RetakeList } from "../../components/retakes/RetakeList";
-import { RetakeSummary } from "../../components/retakes/RetakeSummary";
-import type { RetakeFilter } from "../../components/retakes/RetakeStatusFilter";
-import type { Retake, RetakeStatus } from "../../retakes";
+import { RetakeList } from "@/components/retakes/RetakeList";
+import { RetakeSummary } from "@/components/retakes/RetakeSummary";
+import type { RetakeFilter } from "@/components/retakes/RetakeStatusFilter";
+import type { Retake, RetakeStatus } from "@/retakes";
 import "./RetakesPage.scss";
 
 interface RetakesPageProps {

@@ -1,6 +1,6 @@
 import { Button, Empty } from "antd";
 import { Archive } from "lucide-react";
-import { type Retake } from "../../../retakes";
+import { type Retake } from "@/retakes";
 import { RetakeCard } from "../RetakeCard";
 import { RetakeStatusFilter, type RetakeFilter } from "../RetakeStatusFilter";
 import "./RetakeList.scss";

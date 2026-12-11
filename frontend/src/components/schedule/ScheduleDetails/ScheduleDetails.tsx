@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button, Card, Progress, Tag } from "antd";
 import { ChevronRight } from "lucide-react";
 import { Link } from "react-router";
-import { conflict, dateLabel, hasGap, lessonTime, slots, type Slot } from "../../../schedule";
+import { conflict, dateLabel, hasGap, lessonTime, slots, type Slot } from "@/schedule";
 import "./ScheduleDetails.scss";
 
 interface ScheduleDetailsProps {

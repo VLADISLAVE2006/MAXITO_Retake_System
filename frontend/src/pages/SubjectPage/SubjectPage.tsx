@@ -2,11 +2,11 @@ import { useState } from "react";
 import { Breadcrumb, Button, Empty, Modal, Result } from "antd";
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { SubjectOverview } from "../../components/retakes/SubjectOverview";
-import { ScheduleTimeline } from "../../components/schedule/ScheduleTimeline";
-import { SlotCard } from "../../components/schedule/SlotCard";
-import type { Retake } from "../../retakes";
-import { conflict, dateLabel, hasGap, lessonTime, slots, type Slot } from "../../schedule";
+import { SubjectOverview } from "@/components/retakes/SubjectOverview";
+import { ScheduleTimeline } from "@/components/schedule/ScheduleTimeline";
+import { SlotCard } from "@/components/schedule/SlotCard";
+import type { Retake } from "@/retakes";
+import { conflict, dateLabel, hasGap, lessonTime, slots, type Slot } from "@/schedule";
 import "./SubjectPage.scss";
 
 interface SubjectPageProps {

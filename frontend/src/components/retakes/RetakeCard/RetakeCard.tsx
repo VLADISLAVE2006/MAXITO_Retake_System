@@ -1,5 +1,5 @@
 import { Card, Tag } from "antd";
-import { retakeStatuses, type Retake } from "../../../retakes";
+import { retakeStatuses, type Retake } from "@/retakes";
 import { Link } from "react-router";
 import "./RetakeCard.scss";
 

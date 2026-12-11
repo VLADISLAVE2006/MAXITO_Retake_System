@@ -1,7 +1,7 @@
 import { Tag } from "antd";
 import { UsersRound } from "lucide-react";
-import { dateLabel, type Slot } from "../../../schedule";
-import { colors } from "../../../assets/theme";
+import { dateLabel, type Slot } from "@/schedule";
+import { colors } from "@/assets/theme";
 import "./SlotCard.scss";
 
 export function SlotCard({

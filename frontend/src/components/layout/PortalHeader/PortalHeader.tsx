@@ -1,6 +1,6 @@
 import { BookMarked, GraduationCap, LayoutGrid, Map, UserRound } from "lucide-react";
 import { NavLink } from "react-router";
-import crest from "../../../assets/mirea-crest.png";
+import crest from "@/assets/mirea-crest.png";
 import "./PortalHeader.scss";
 
 const sections = [

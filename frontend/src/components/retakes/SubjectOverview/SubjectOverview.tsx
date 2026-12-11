@@ -1,6 +1,6 @@
 import { Button, Card, Tag } from "antd";
-import { retakeStatuses, type Retake } from "../../../retakes";
-import { dateLabel, lessonTime, periods, type Slot } from "../../../schedule";
+import { retakeStatuses, type Retake } from "@/retakes";
+import { dateLabel, lessonTime, periods, type Slot } from "@/schedule";
 import "./SubjectOverview.scss";
 
 const assessmentNames: Record<Retake["type"], string> = {

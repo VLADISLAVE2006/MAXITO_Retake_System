@@ -1,14 +1,14 @@
 import { Link } from "react-router";
 import { Breadcrumb, Empty } from "antd";
 import { ArrowLeft } from "lucide-react";
-import { buildSchedule, type Slot } from "../../schedule";
-import { ScheduleBreak } from "../../components/schedule/ScheduleBreak";
-import { SlotCard } from "../../components/schedule/SlotCard";
-import { ScheduleDetails } from "../../components/schedule/ScheduleDetails";
-import { ScheduleFilters, type ScheduleCourse } from "../../components/schedule/ScheduleFilters";
-import { ScheduleTimeline } from "../../components/schedule/ScheduleTimeline";
+import { buildSchedule, type Slot } from "@/schedule";
+import { ScheduleBreak } from "@/components/schedule/ScheduleBreak";
+import { SlotCard } from "@/components/schedule/SlotCard";
+import { ScheduleDetails } from "@/components/schedule/ScheduleDetails";
+import { ScheduleFilters, type ScheduleCourse } from "@/components/schedule/ScheduleFilters";
+import { ScheduleTimeline } from "@/components/schedule/ScheduleTimeline";
 import type { useSchedulePlanner } from "./useSchedulePlanner";
-import { ScheduleSummary } from "../../components/schedule/ScheduleSummary";
+import { ScheduleSummary } from "@/components/schedule/ScheduleSummary";
 import "./SchedulePage.scss";
 
 const title = "Индивидуальное расписание";

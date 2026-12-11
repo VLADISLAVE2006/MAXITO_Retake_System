@@ -1,5 +1,5 @@
 import { Card, Checkbox, Radio } from "antd";
-import { retakeStatuses, type RetakeStatus } from "../../../retakes";
+import { retakeStatuses, type RetakeStatus } from "@/retakes";
 import "./ScheduleFilters.scss";
 
 export interface ScheduleCourse {

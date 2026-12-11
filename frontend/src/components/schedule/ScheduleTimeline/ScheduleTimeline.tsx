@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { Empty } from "antd";
-import { lessons, periods, type Lesson, type Slot } from "../../../schedule";
+import { lessons, periods, type Lesson, type Slot } from "@/schedule";
 import { LessonCard } from "../LessonCard";
 import { ScheduleBreak } from "../ScheduleBreak";
 import { ScheduleDateNavigation } from "../ScheduleDateNavigation";

@@ -1,5 +1,5 @@
 import { Button, Progress } from "antd";
-import { retakeStatuses, type RetakeStatus } from "../../../retakes";
+import { retakeStatuses, type RetakeStatus } from "@/retakes";
 import "./RetakeSummary.scss";
 
 interface RetakeSummaryProps {

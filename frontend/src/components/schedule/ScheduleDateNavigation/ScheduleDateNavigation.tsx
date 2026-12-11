@@ -1,6 +1,6 @@
 import { Button } from "antd";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { shortDate } from "../../../schedule";
+import { shortDate } from "@/schedule";
 import "./ScheduleDateNavigation.scss";
 
 export function ScheduleDateNavigation({

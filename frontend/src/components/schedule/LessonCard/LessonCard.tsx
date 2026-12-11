@@ -1,6 +1,6 @@
 import { Button, Card, Tag } from "antd";
-import { lessonTime, type Lesson } from "../../../schedule";
-import { colors } from "../../../assets/theme";
+import { lessonTime, type Lesson } from "@/schedule";
+import { colors } from "@/assets/theme";
 import "./LessonCard.scss";
 
 const lessonColors = {

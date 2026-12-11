@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { ConfigProvider, Select } from "antd";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { retakeStatuses, type RetakeStatus } from "../../../retakes";
-import { statusFilterTheme } from "../../../assets/theme";
+import { retakeStatuses, type RetakeStatus } from "@/retakes";
+import { statusFilterTheme } from "@/assets/theme";
 import "./RetakeStatusFilter.scss";
 
 export type RetakeFilter = "all" | Exclude<RetakeStatus, "closed">;

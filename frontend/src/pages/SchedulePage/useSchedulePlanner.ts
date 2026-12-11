@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { slots, type SchedulePhase, type Slot } from "../../schedule";
+import { slots, type SchedulePhase, type Slot } from "@/schedule";
 
 export function useSchedulePlanner(initialSlot = slots[0]) {
   const [phase, setPhase] = useState<SchedulePhase>("empty");
