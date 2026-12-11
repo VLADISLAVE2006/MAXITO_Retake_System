@@ -35,17 +35,19 @@ a:focus-visible {
 }
 
 .shell {
-  width: min(1200px, calc(100% - 48px));
+  width: min(1120px, calc(100% - 48px));
   margin-inline: auto;
 }
 
 .page {
-  padding-block: 22px 36px;
+  padding-block-end: 36px;
 }
 
 .page .breadcrumb {
-  font-size: inherit;
-  margin-bottom: 22px;
+  display: flex;
+  align-items: center;
+  min-height: 54px;
+  font-size: 14px;
 }
 
 @media (max-width: 760px) {

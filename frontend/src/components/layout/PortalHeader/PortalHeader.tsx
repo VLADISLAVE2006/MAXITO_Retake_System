@@ -14,15 +14,15 @@ export function PortalHeader({ student }: { student: string }) {
   return (
     <header className="portal-header">
       <div className="shell header-layout">
-        <div className="brand">
-          <img src={crest} alt="" width={33} height={36} />
-          <span>Пульс РТУ МИРЭА</span>
-        </div>
+        <h1 className="brand">
+          <img src={crest} alt="" width={32} height={32} />
+          Пульс РТУ МИРЭА
+        </h1>
         <nav className="portal-nav" aria-label="Разделы портала">
           {sections.map(({ label, Icon, to }) => {
             const content = (
               <>
-                <Icon size={18} aria-hidden="true" />
+                <Icon size={14} aria-hidden="true" />
                 {label}
               </>
             );
@@ -42,7 +42,7 @@ export function PortalHeader({ student }: { student: string }) {
           })}
         </nav>
         <div className="profile">
-          <UserRound size={18} aria-hidden="true" />
+          <UserRound size={14} aria-hidden="true" />
           {student}
         </div>
       </div>
