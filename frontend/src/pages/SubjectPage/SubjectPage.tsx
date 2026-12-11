@@ -48,15 +48,19 @@ function SubjectDetails({
 }: Omit<SubjectPageProps, "entries"> & { entry: Retake }) {
   const [searchParams] = useSearchParams();
   const [selectedId, setSelectedId] = useState<string>();
+  const [viewedDay, setViewedDay] = useState<number>();
   const [moving, setMoving] = useState(false);
   const booking = bookings.find(({ course }) => course === entry.courseId);
   const options = slots.filter(({ course }) => course === entry.courseId);
-  const dates = [...new Set(options.map(({ day }) => day))];
-  const selected =
+  const focused =
     options.find(({ id }) => id === (selectedId ?? searchParams.get("slot"))) ??
     booking ??
     options[0];
-  const alreadyBooked = selected?.id === booking?.id;
+  const day = viewedDay ?? focused?.day;
+  const slotForDay =
+    booking?.day === viewedDay ? booking : options.find((slot) => slot.day === viewedDay);
+  const selected = viewedDay === undefined ? focused : slotForDay;
+  const alreadyBooked = selected !== undefined && selected.id === booking?.id;
   const overlaps =
     selected &&
     bookings.some(
@@ -64,7 +68,8 @@ function SubjectDetails({
         course !== entry.courseId && day === selected.day && period === selected.period,
     );
   const full = selected?.capacity !== undefined && selected.occupied >= selected.capacity;
-  const disabled = entry.status === "blocked" || entry.status === "closed" || overlaps || full;
+  const disabled =
+    !selected || entry.status === "blocked" || entry.status === "closed" || overlaps || full;
 
   return (
     <>
@@ -84,18 +89,9 @@ function SubjectDetails({
           <h1>{entry.subject}</h1>
         </div>
         <SubjectOverview entry={entry} booking={booking} />
-        {selected ? (
+        {day !== undefined ? (
           <div className="subject-schedule">
-            <ScheduleTimeline
-              day={selected.day}
-              dates={dates}
-              entries={[selected]}
-              onDay={(day) =>
-                setSelectedId(
-                  day === booking?.day ? booking.id : options.find((slot) => slot.day === day)?.id,
-                )
-              }
-            />
+            <ScheduleTimeline day={day} entries={selected ? [selected] : []} onDay={setViewedDay} />
             <section className="subject-slots" aria-label="Варианты пересдачи">
               <div className="subject-slot-action">
                 {alreadyBooked ? (
@@ -108,7 +104,11 @@ function SubjectDetails({
                     size="large"
                     block
                     disabled={disabled}
-                    onClick={() => (booking ? setMoving(true) : onBook(selected))}
+                    onClick={() => {
+                      if (!selected) return;
+                      if (booking) setMoving(true);
+                      else onBook(selected);
+                    }}
                   >
                     Записаться
                   </Button>
@@ -122,10 +122,13 @@ function SubjectDetails({
                 <SlotCard
                   key={slot.id}
                   slot={slot}
-                  selected={slot.id === selected.id}
+                  selected={slot.id === selected?.id}
                   booked={slot.id === booking?.id}
                   note={slotNote(slot)}
-                  onSelect={() => setSelectedId(slot.id)}
+                  onSelect={() => {
+                    setSelectedId(slot.id);
+                    setViewedDay(undefined);
+                  }}
                 />
               ))}
             </section>

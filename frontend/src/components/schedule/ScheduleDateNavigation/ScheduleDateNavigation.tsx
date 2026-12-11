@@ -3,12 +3,12 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { shortDate } from "@/schedule";
 import "./ScheduleDateNavigation.scss";
 
+const dates = Array.from({ length: 31 }, (_, index) => index + 1);
+
 export function ScheduleDateNavigation({
-  dates,
   day,
   onDay,
 }: {
-  dates: number[];
   day: number;
   onDay: (day: number) => void;
 }) {

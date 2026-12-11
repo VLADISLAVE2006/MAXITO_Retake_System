@@ -6,8 +6,6 @@ import { ScheduleBreak } from "../ScheduleBreak";
 import { ScheduleDateNavigation } from "../ScheduleDateNavigation";
 import "./ScheduleTimeline.scss";
 
-const scheduleDays = [13, 14, 15, 16, 17, 18, 19];
-
 const minutes = (clock: string) => {
   const [hours, mins] = clock.split(":").map(Number);
   return hours * 60 + mins;
@@ -16,14 +14,12 @@ const minutes = (clock: string) => {
 export function ScheduleTimeline({
   day,
   entries,
-  dates = scheduleDays,
   onDay,
   onSlot,
 }: {
   day: number;
   entries: Slot[];
   onDay: (day: number) => void;
-  dates?: number[];
   onSlot?: (slot: Slot) => void;
 }) {
   const items: (Lesson | Slot)[] = [
@@ -34,7 +30,7 @@ export function ScheduleTimeline({
 
   return (
     <section className="schedule-timeline" aria-label="Занятия и пересдачи на выбранную дату">
-      <ScheduleDateNavigation dates={dates} day={day} onDay={onDay} />
+      <ScheduleDateNavigation day={day} onDay={onDay} />
       {groups.length === 0 && (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="На этот день занятий нет" />
       )}
