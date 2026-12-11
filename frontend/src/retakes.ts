@@ -21,11 +21,12 @@ export interface Retake {
   id: number;
   courseId: number;
   details?: {
-    semester: number;
-    semesters: number;
+    semester?: number;
+    semesters?: number;
     score: number;
     maxScore: number;
-    courseUrl: string;
+    minScore: number;
+    courseUrl?: string;
   };
   subject: string;
   type: "ЭКЗ" | "ЗАЧ" | "КУР";
@@ -41,6 +42,7 @@ const databaseExam = {
     semesters: 2,
     score: 42,
     maxScore: 100,
+    minScore: 10,
     courseUrl: "https://online-edu.mirea.ru/course/view.php?id=18555",
   },
   subject: "Базы данных",
@@ -69,6 +71,7 @@ export const retakes: Retake[] = [
   {
     id: 4,
     courseId: 4,
+    details: { score: 8, maxScore: 100, minScore: 10 },
     subject: "Базы данных",
     type: "КУР",
     status: "blocked",
