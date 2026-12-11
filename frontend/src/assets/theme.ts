@@ -50,7 +50,7 @@ export const statusFilterTheme: ThemeConfig = {
   components: {
     Select: {
       controlHeightLG: 40,
-      fontSizeLG: 18,
+      fontSizeLG: 14,
       borderRadiusLG: 10,
       borderRadiusSM: 6,
       colorText: mutedText,
@@ -59,7 +59,7 @@ export const statusFilterTheme: ThemeConfig = {
       hoverBorderColor: color("--stroke-darker"),
       activeOutlineColor: "transparent",
       controlItemBgActiveHover: background,
-      optionFontSize: 18,
+      optionFontSize: 14,
       optionLineHeight: "24px",
       optionSelectedColor: color("--accent-text"),
       optionSelectedBg: background,
