@@ -1,0 +1,106 @@
+// Диаграмма текущей модели. График доступен после сохранения.
+Table roles {
+  id integer [pk, increment] 
+  code varchar [not null, unique]
+  name varchar [not null]
+}
+Table users {
+  id integer [pk, increment]
+  role_id integer [not null, ref: > roles.id]
+  full_name varchar [not null]
+  email varchar [not null, unique]
+}
+Table student_groups {
+  id integer [pk, increment]
+  name varchar [not null, unique]
+}
+Table student_data {
+  id integer [pk, increment]
+  user_id integer [not null, unique, ref: > users.id]
+  group_id integer [not null, ref: > student_groups.id]
+}
+Table teacher_data {
+  id integer [pk, increment]
+  user_id integer [not null, unique, ref: > users.id]
+}
+Table academic_department_data {
+  id integer [pk, increment]
+  user_id integer [not null, unique, ref: > users.id]
+}
+Table disciplines {
+  id integer [pk, increment]
+  name varchar [not null]
+}
+Table teacher_disciplines {
+  id integer [pk, increment]
+  teacher_id integer [not null, ref: > teacher_data.id]
+  discipline_id integer [not null, ref: > disciplines.id]
+  indexes {
+    (teacher_id, discipline_id) [unique]
+ 
+}
+}
+Table academic_periods {
+  id integer [pk, increment]
+  academic_year varchar [not null]
+  semester integer [not null]
+}
+Table discipline_debts {
+  id integer [pk, increment]
+  student_id integer [not null, ref: > student_data.id]
+  discipline_id integer [not null, ref: > disciplines.id]
+  academic_period_id integer [not null, ref: > academic_periods.id]
+  point_count integer [not null, note: 'Допуск от 10 баллов']
+  status varchar [not null, note: 'open или resolved']
+  indexes {
+    (student_id, discipline_id, academic_period_id) [unique]
+ 
+}
+}
+Table retake_schedules {
+  id integer [pk, increment]
+  teacher_id integer [not null, ref: > teacher_data.id]
+  discipline_id integer [not null, ref: > disciplines.id]
+  academic_period_id integer [not null, ref: > academic_periods.id]
+  created_at timestamp [not null]
+}
+Table rooms {
+  id integer [pk, increment]
+  building varchar [not null]
+  room_number varchar [not null]
+  capacity integer
+  indexes {
+    (building, room_number) [unique]
+ 
+}
+}
+Table retake_sessions {
+  id integer [pk, increment]
+  schedule_id integer [not null, ref: > retake_schedules.id]
+  room_id integer [ref: > rooms.id]
+  starts_at timestamp [not null]
+  ends_at timestamp [not null]
+  seat_limit integer [not null, note: 'Плановое количество мест; допускается превышение']
+  status varchar [not null, note: 'scheduled, completed или cancelled']
+  requirements text
+}
+Table registrations {
+  id integer [pk, increment]
+  debt_id integer [not null, ref: > discipline_debts.id]
+  retake_session_id integer [not null, ref: > retake_sessions.id]
+  status varchar [not null, note: 'active или cancelled']
+  registered_at timestamp [not null]
+  result varchar [note: 'passed или failed']
+  result_recorded_at timestamp
+}
+Table semester_schedule {
+  id integer [pk, increment]
+  academic_period_id integer [not null, ref: > academic_periods.id]
+  discipline_id integer [not null, ref: > disciplines.id]
+  teacher_id integer [ref: > teacher_data.id]
+  group_id integer [ref: > student_groups.id]
+  event_type varchar [not null, note: 'lecture или practice']
+  starts_at timestamp [not null]
+  ends_at timestamp [not null]
+  room_id integer [ref: > rooms.id]
+}
