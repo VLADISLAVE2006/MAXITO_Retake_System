@@ -36,6 +36,22 @@
   font-weight: 600;
 }
 
+.logout-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+}
+
+.logout-button:hover {
+  color: var(--accent-main);
+}
+
 .portal-nav {
   display: flex;
   flex: 1;

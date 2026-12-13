@@ -1,4 +1,4 @@
-import { BookMarked, GraduationCap, LayoutGrid, Map, UserRound } from "lucide-react";
+import { BookMarked, GraduationCap, LayoutGrid, LogOut, Map, UserRound } from "lucide-react";
 import { NavLink } from "react-router";
 import crest from "@/assets/mirea-crest.png";
 import "./PortalHeader.scss";
@@ -10,7 +10,15 @@ const sections = [
   { label: "Карта", Icon: Map },
 ];
 
-export function PortalHeader({ student, teacher }: { student: string; teacher: boolean }) {
+export function PortalHeader({
+  student,
+  teacher,
+  onLogout,
+}: {
+  student?: string;
+  teacher: boolean;
+  onLogout?: () => void;
+}) {
   return (
     <header className="portal-header">
       <div className="shell header-layout">
@@ -41,10 +49,23 @@ export function PortalHeader({ student, teacher }: { student: string; teacher: b
             );
           })}
         </nav>
-        <div className="profile">
-          <UserRound size={14} aria-hidden="true" />
-          {student}
-        </div>
+        {student && (
+          <div className="profile">
+            <UserRound size={14} aria-hidden="true" />
+            <span>{student}</span>
+            {onLogout && (
+              <button
+                type="button"
+                className="logout-button"
+                onClick={onLogout}
+                title="Выйти"
+                aria-label="Выйти"
+              >
+                <LogOut size={14} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </header>
   );
