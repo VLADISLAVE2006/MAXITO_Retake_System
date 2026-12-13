@@ -2,7 +2,9 @@ from fastapi import APIRouter
 from app.api.v1.time_slots import router as time_slots_router
 
 from app.api.v1.auth import router as auth_router
+from app.api.v1.student import router as student_router
 
 router = APIRouter(prefix='/api/v1')
 router.include_router(time_slots_router)
 router.include_router(auth_router)
+router.include_router(student_router)
