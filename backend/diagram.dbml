@@ -66,6 +66,7 @@ Table users {
   role_id integer [not null, ref: > roles.id]
   full_name varchar(255) [not null]
   email varchar(255) [not null, unique]
+  password_hash varchar(255)
 }
 
 Table students {
