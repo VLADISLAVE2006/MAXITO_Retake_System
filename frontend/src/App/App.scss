@@ -55,3 +55,10 @@ a:focus-visible {
     width: calc(100% - 32px);
   }
 }
+
+.select-chevron {
+  pointer-events: none;
+}
+.ant-select-open .select-chevron {
+  transform: rotate(180deg);
+}

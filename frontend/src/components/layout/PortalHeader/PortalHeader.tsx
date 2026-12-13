@@ -10,7 +10,7 @@ const sections = [
   { label: "Карта", Icon: Map },
 ];
 
-export function PortalHeader({ student }: { student: string }) {
+export function PortalHeader({ student, teacher }: { student: string; teacher: boolean }) {
   return (
     <header className="portal-header">
       <div className="shell header-layout">
@@ -29,7 +29,7 @@ export function PortalHeader({ student }: { student: string }) {
             return to ? (
               <NavLink
                 className={({ isActive }) => (isActive ? "nav-item nav-current" : "nav-item")}
-                to={to}
+                to={teacher ? "/teacher/retakes" : to}
                 key={label}
               >
                 {content}

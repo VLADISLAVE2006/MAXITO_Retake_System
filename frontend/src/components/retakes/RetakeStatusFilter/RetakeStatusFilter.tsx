@@ -1,6 +1,4 @@
-import { useState } from "react";
 import { ConfigProvider, Select } from "antd";
-import { ChevronDown, ChevronUp } from "lucide-react";
 import { retakeStatuses, type RetakeStatus } from "@/retakes";
 import { statusFilterTheme } from "@/assets/theme";
 import "./RetakeStatusFilter.scss";
@@ -21,8 +19,6 @@ export function RetakeStatusFilter({
   value: RetakeFilter;
   onChange: (value: RetakeFilter) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const Chevron = open ? ChevronUp : ChevronDown;
   return (
     <ConfigProvider theme={statusFilterTheme}>
       <Select<RetakeFilter>
@@ -34,10 +30,8 @@ export function RetakeStatusFilter({
         virtual={false}
         popupAlign={{ offset: [0, 8] }}
         getPopupContainer={(trigger) => trigger.parentElement ?? document.body}
-        onOpenChange={setOpen}
         classNames={{ root: "retake-status-filter", popup: { root: "retake-filter-popup" } }}
-        styles={{ content: { opacity: 1 }, suffix: { color: "var(--text-main)" } }}
-        suffix={<Chevron size={16} aria-hidden="true" />}
+        styles={{ content: { opacity: 1 } }}
       />
     </ConfigProvider>
   );

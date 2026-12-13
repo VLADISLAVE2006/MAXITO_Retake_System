@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ConfigProvider } from "antd";
 import ruRU from "antd/locale/ru_RU";
@@ -59,8 +60,22 @@ export default function App() {
   }
 
   return (
-    <ConfigProvider locale={ruRU} theme={appTheme}>
-      <PortalHeader student="Иванов. И. И." />
+    <ConfigProvider
+      locale={ruRU}
+      theme={appTheme}
+      select={{
+        suffix: (
+          <ChevronDown
+            className="select-chevron"
+            size={16}
+            strokeWidth={1.6}
+            color="#535966"
+            aria-hidden="true"
+          />
+        ),
+      }}
+    >
+      <PortalHeader teacher={pathname.startsWith("/teacher/")} student="Иванов. И. И." />
       <main className="page shell">
         <Routes>
           <Route
