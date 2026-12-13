@@ -15,28 +15,7 @@ export function RetakeSummary({ counts, onSchedule }: RetakeSummaryProps) {
       <ul className="summary-list">
         {Object.entries(counts).map(([key, count]) => {
           const status = retakeStatuses[key as RetakeStatus];
-          return (
-            <li key={key}>
-              <div className="summary-label">
-                <span>{status.label}</span>
-                <span>
-                  {count} из {total}
-                </span>
-              </div>
-              <div className="summary-progress" aria-hidden="true">
-                <Progress
-                  percent={total ? (count / total) * 100 : 0}
-                  showInfo={false}
-                  size={["100%", 34]}
-                  strokeColor={status.color}
-                  railColor="transparent"
-                  styles={{
-                    rail: { borderRadius: "calc(var(--progress-radius) - var(--progress-inset))" },
-                  }}
-                />
-              </div>
-            </li>
-          );
+          return <SummaryRow key={key} {...status} count={count} total={total} />;
         })}
       </ul>
       <div className="schedule-action">
@@ -46,5 +25,40 @@ export function RetakeSummary({ counts, onSchedule }: RetakeSummaryProps) {
         <p>Подбор удобного графика пересдач</p>
       </div>
     </section>
+  );
+}
+
+export function SummaryRow({
+  label,
+  color,
+  count,
+  total,
+}: {
+  label: string;
+  color: string;
+  count: number;
+  total: number;
+}) {
+  return (
+    <li>
+      <div className="summary-label">
+        <span>{label}</span>
+        <span>
+          {count} из {total}
+        </span>
+      </div>
+      <div className="summary-progress" aria-hidden="true">
+        <Progress
+          percent={total ? (count / total) * 100 : 0}
+          showInfo={false}
+          size={["100%", 34]}
+          strokeColor={color}
+          railColor="transparent"
+          styles={{
+            rail: { borderRadius: "calc(var(--progress-radius) - var(--progress-inset))" },
+          }}
+        />
+      </div>
+    </li>
   );
 }
