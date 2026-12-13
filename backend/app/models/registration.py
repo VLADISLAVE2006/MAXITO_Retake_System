@@ -8,7 +8,7 @@ from app.models.enums import RegistrationStatus
 class Registration(Base):
     __tablename__ = 'registrations'
     __table_args__ = (
-        Index('uq_active_registration', 'student_debt_id', unique=True, postgresql_where=text("status = 'active'")),
+        Index('uq_active_registration', 'student_debt_id', unique=True, postgresql_where=text("status = 'active'"), sqlite_where=text("status = 'active'")),
         Index('ix_registration_debt_status', 'student_debt_id', 'status'),
         Index('ix_registration_retake_status', 'day_retake_id', 'status'),
     )
