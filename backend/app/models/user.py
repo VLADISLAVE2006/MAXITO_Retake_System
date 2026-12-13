@@ -20,3 +20,4 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(String(255))
     email: Mapped[str] = mapped_column(String(255), unique=True)
 
+    password_hash: Mapped[str | None] = mapped_column(String(255))

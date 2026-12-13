@@ -1,5 +1,6 @@
 """Run from backend: python -m scripts.seed_demo (local synthetic data only)."""
 from datetime import date, timedelta
+from app.core.security import hash_password
 from sqlalchemy import select
 from app.core.database import SessionLocal
 from app.models import Role, User, StudentGroup, Student, Teacher, Discipline, ControlledDiscipline, Semester, StudentDebt, TimeSlot, ScheduleLesson, DayRetake
@@ -9,12 +10,16 @@ from app.models.enums import AssessmentType, LessonType
 def main():
     with SessionLocal.begin() as db:
         if db.scalar(select(User.id).where(User.email == 'student@example.invalid')):
-            print('Demo already exists')
+            for email in ('student@example.invalid', 'teacher@example.invalid'):
+                user = db.scalar(select(User).where(User.email == email))
+                if user is not None and user.password_hash is None:
+                    user.password_hash = hash_password('DemoRetakes2026!')
+            print('Demo already exists; missing demo passwords provisioned')
             return
         roles = {r.code: r.id for r in db.scalars(select(Role))}
         slot = db.scalar(select(TimeSlot).where(TimeSlot.para_number == 2))
-        student_user = User(role_id=roles['student'], full_name='Демо Студент', email='student@example.invalid')
-        teacher_user = User(role_id=roles['teacher'], full_name='Демо Преподаватель', email='teacher@example.invalid')
+        student_user = User(role_id=roles['student'], full_name='Демо Студент', email='student@example.invalid', password_hash=hash_password('DemoRetakes2026!'))
+        teacher_user = User(role_id=roles['teacher'], full_name='Демо Преподаватель', email='teacher@example.invalid', password_hash=hash_password('DemoRetakes2026!'))
         group = StudentGroup(name='DEMO-01')
         discipline = Discipline(name='Демо математика', assessment_type=AssessmentType.exam)
         semester = Semester(academic_year='2025/2026', course=1, semester=2)
