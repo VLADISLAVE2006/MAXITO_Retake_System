@@ -1,0 +1,48 @@
+.date-card {
+  padding: 17px 18px;
+  box-shadow: 0 4px 6px #0002;
+  color: var(--text-strong);
+  font-weight: 500;
+  scroll-margin: 20px;
+  overflow-wrap: anywhere;
+  &:target {
+    outline: 2px solid var(--accent-main);
+  }
+  &.past {
+    background: var(--tag-grey);
+    box-shadow: none;
+  }
+  .ant-tag {
+    margin-right: auto;
+    border: 0;
+    border-radius: 20px;
+    font-size: 11px;
+    color: var(--text-main);
+    font-weight: 600;
+  }
+  span:last-child {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  div + div {
+    margin-top: 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--stroke-main);
+    span {
+      color: var(--text-light);
+    }
+  }
+}
+.date-card {
+  position: relative;
+}
+
+@media (max-width: 540px) {
+  .date-card {
+    padding: 14px 10px;
+  }
+  .date-card h2 {
+    font-size: 17px;
+  }
+}

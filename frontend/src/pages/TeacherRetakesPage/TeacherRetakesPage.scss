@@ -1,0 +1,148 @@
+.teacher-dashboard {
+  .summary {
+    padding-top: 40px;
+    line-height: 18px;
+  }
+  .summary h2 {
+    margin: 15px 0;
+    font-size: 16px;
+    font-weight: 500;
+  }
+  .schedule-action {
+    margin-top: 70px;
+  }
+  .schedule-action .ant-btn {
+    font-size: 15px;
+    border-radius: 10px;
+  }
+  .retake-card h2 {
+    margin: 14.5px 0;
+  }
+  .retake-card {
+    border-color: var(--stroke-main);
+    font-weight: 500;
+    line-height: 20px;
+  }
+  .retake-footer {
+    justify-content: space-between;
+    color: var(--text-light);
+    border-color: var(--stroke-main);
+  }
+  .retake-footer span:last-child {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+}
+.debt-chart {
+  height: 38px;
+  gap: 2px;
+  border-radius: 6px;
+  span {
+    border-radius: 5px;
+  }
+}
+.debt-legend {
+  display: grid;
+  grid-template-rows: auto auto;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 16px 4px;
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+  color: var(--text-light);
+  font-size: 14px;
+  li {
+    border-left: 4px solid;
+    padding-left: 10px;
+    line-height: 16px;
+  }
+  div {
+    margin-top: 6px;
+    color: var(--text-main);
+  }
+  strong {
+    font-weight: 500;
+    color: var(--text-strong);
+    margin-right: 7px;
+  }
+}
+.teacher-list {
+  grid-area: list;
+  display: grid;
+  align-content: start;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.teacher-switch {
+  display: flex;
+  gap: 8px;
+  .ant-btn {
+    flex: 1;
+    justify-content: start;
+    height: 40px;
+    color: var(--text-main);
+    box-shadow: none;
+    border-color: var(--stroke-main);
+    padding-inline: 13px;
+  }
+  [aria-pressed="false"] {
+    background: var(--tag-grey);
+  }
+}
+@media (max-width: 900px) {
+  .teacher-switch .ant-btn {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+}
+@media (max-width: 760px) {
+  .teacher-dashboard {
+    .summary {
+      padding: 0;
+    }
+    .schedule-action {
+      margin-top: 24px;
+    }
+  }
+  .teacher-switch .ant-btn {
+    justify-content: center;
+  }
+}
+@media (max-width: 375px) {
+  .teacher-switch svg {
+    display: none;
+  }
+  .debt-legend {
+    font-size: 13px;
+  }
+}
+.teacher-day {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  > h2 {
+    font-size: 14px;
+    line-height: 18px;
+    font-weight: 400;
+    color: var(--text-main);
+    margin-bottom: -3px;
+  }
+  h3 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 14.5px 0;
+  }
+  .retake-badges .type-tag {
+    text-transform: none;
+    font-weight: 500;
+  }
+  .retake-badges .session-number {
+    background: var(--background-darker);
+  }
+  .retake-footer span:first-child {
+    color: var(--text-strong);
+  }
+}

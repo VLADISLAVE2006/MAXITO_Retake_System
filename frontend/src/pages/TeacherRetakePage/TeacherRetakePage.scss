@@ -1,0 +1,45 @@
+.session-info {
+  border: 1px solid var(--stroke-main);
+  border-radius: 14px;
+  padding: 22px 24px;
+  .subject-meta .ant-tag {
+    font-size: 11px;
+    font-weight: 600;
+  }
+  h2 {
+    font-size: 24px;
+    color: var(--text-strong);
+    margin: 8px 0;
+  }
+  .course-totals {
+    border-block: 1px solid var(--stroke-main);
+    padding-block: 18px;
+    margin-block: 18px;
+    gap: 10px;
+    strong {
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
+  }
+  .schedule-card-line strong {
+    color: var(--text-light);
+  }
+  .ant-progress {
+    margin: 8px 0 16px;
+    display: block;
+    line-height: 1;
+  }
+  .ant-btn {
+    color: var(--accent-main);
+  }
+}
+@media (min-width: 901px) {
+  .teacher-content.session-content {
+    grid-template-columns: minmax(0, 0.71fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .session-info {
+    padding: 16px;
+  }
+}

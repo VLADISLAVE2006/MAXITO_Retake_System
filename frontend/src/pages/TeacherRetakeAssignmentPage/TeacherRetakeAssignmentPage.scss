@@ -1,0 +1,185 @@
+.assignment {
+  display: grid;
+  grid-template-columns: minmax(0, 0.515fr) minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 64px);
+  form {
+    display: grid;
+    gap: 16px;
+    align-self: start;
+    position: sticky;
+    top: 16px;
+    margin-top: 32px;
+  }
+  form label {
+    display: grid;
+    gap: 6px;
+    color: var(--text-main);
+    font-size: 12px;
+    font-weight: 500;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  form small {
+    font-size: 11px;
+    color: var(--text-light);
+    margin-left: 4px;
+  }
+  form .ant-select,
+  form .ant-input,
+  output,
+  form .ant-btn {
+    min-height: 40px;
+    border-radius: 10px;
+    font-weight: 500;
+  }
+  form .ant-select {
+    color: var(--text-strong);
+  }
+  form .ant-input,
+  output {
+    border: 1px solid var(--stroke-main);
+  }
+  output {
+    padding: 15px 12px;
+    color: var(--text-strong);
+    font-size: 14px;
+    min-height: 52px;
+  }
+  .week-title {
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .week-days {
+    display: flex;
+    justify-content: space-between;
+    margin: 14px 0 30px;
+  }
+  .week-days button {
+    padding: 0;
+    border: none;
+    background: none;
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    color: var(--text-main);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .week-days strong {
+    display: grid;
+    place-items: center;
+    width: clamp(30px, 8vw, 38px);
+    height: 37px;
+    font-size: 14px;
+    font-weight: 500;
+    border-radius: 10px;
+  }
+  button[aria-pressed="true"] strong {
+    background: var(--accent-main);
+    color: white;
+  }
+  .week-days span {
+    display: flex;
+    gap: 3px;
+    height: 5px;
+  }
+  i {
+    border-radius: 50%;
+    width: 5px;
+    background: var(--accent-main);
+  }
+  .booked-dot {
+    background: var(--tag-booked);
+  }
+  .assignment-options {
+    display: grid;
+    gap: 20px;
+  }
+  .schedule-break {
+    color: var(--text-light);
+  }
+  .assignment-option {
+    display: grid;
+    grid-template-columns: 22% minmax(0, 1fr);
+    border-radius: 10px;
+    box-shadow: 0 4px 6px #0002;
+    border: 1px solid var(--stroke-main);
+    padding: 10px 0;
+    min-height: 142px;
+    font-size: 14px;
+  }
+  .assignment-option:has(input) {
+    cursor: pointer;
+  }
+  .assignment-option:has(:checked) {
+    background: #f6f7f9;
+  }
+  .availability {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: start;
+    padding: 6px 14px;
+    border-right: 1px solid var(--stroke-main);
+  }
+  .availability input {
+    margin: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    &:checked {
+      appearance: none;
+      border-radius: 50%;
+      background: var(--accent-main);
+      @media (forced-colors: active) {
+        appearance: auto;
+      }
+    }
+  }
+  .availability strong {
+    font-size: 22px;
+  }
+  .availability small {
+    font-size: 10px;
+    color: var(--text-main);
+    margin-bottom: 6px;
+  }
+  .availability .ant-progress {
+    line-height: 1;
+    margin: 4px 0;
+  }
+  .lesson-card {
+    padding: 6px 14px;
+  }
+  .lesson-card strong {
+    display: block;
+    font-size: 16px;
+    font-weight: 500;
+    margin: 14px 0;
+  }
+  .ant-tag {
+    border-radius: 20px;
+    margin-right: 5px;
+  }
+  .lesson-footer span:last-child {
+    color: var(--text-light);
+  }
+}
+@media (max-width: 850px) {
+  .assignment {
+    grid-template-columns: minmax(0, 1fr);
+    form {
+      position: static;
+      margin: 0;
+    }
+    .assignment-option {
+      grid-template-columns: minmax(84px, 22%) minmax(0, 1fr);
+    }
+    .availability,
+    .lesson-card {
+      padding-inline: 8px;
+    }
+    .availability strong {
+      font-size: 17px;
+    }
+  }
+}

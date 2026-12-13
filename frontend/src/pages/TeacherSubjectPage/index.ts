@@ -1,0 +1,1 @@
+export { TeacherSubjectPage } from "./TeacherSubjectPage";

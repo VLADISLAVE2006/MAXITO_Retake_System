@@ -18,6 +18,8 @@ export interface Slot extends Lesson {
 }
 
 export const periods: Record<number, [string, string]> = {
+  1: ["09:00", "10:30"],
+  2: ["10:40", "12:10"],
   3: ["12:40", "14:10"],
   4: ["14:20", "15:50"],
   5: ["16:00", "17:30"],

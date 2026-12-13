@@ -1,3 +1,7 @@
+import { TeacherRetakesLayout } from "@/components/teacher/TeacherRetakesLayout";
+import { TeacherSubjectPage } from "@/pages/TeacherSubjectPage";
+import { TeacherRetakePage } from "@/pages/TeacherRetakePage";
+import { TeacherRetakeAssignmentPage } from "@/pages/TeacherRetakeAssignmentPage";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ConfigProvider } from "antd";
@@ -11,6 +15,7 @@ import { SubjectPage } from "../pages/SubjectPage";
 import { retakes, summary } from "../retakes";
 import { lessonTime, periods, shortDate, slots, type Slot } from "../schedule";
 import { appTheme } from "../assets/theme";
+import { TeacherRetakesPage } from "../pages/TeacherRetakesPage";
 import "./App.scss";
 
 const initialBookings = slots.filter(({ id }) => id === "database-17");
@@ -78,6 +83,12 @@ export default function App() {
       <PortalHeader teacher={pathname.startsWith("/teacher/")} student="Иванов. И. И." />
       <main className="page shell">
         <Routes>
+          <Route path="/teacher/retakes" element={<TeacherRetakesLayout />}>
+            <Route index element={<TeacherRetakesPage />} />
+            <Route path=":subjectId" element={<TeacherSubjectPage />} />
+            <Route path=":subjectId/new" element={<TeacherRetakeAssignmentPage />} />
+            <Route path=":subjectId/:sessionId" element={<TeacherRetakePage />} />
+          </Route>
           <Route
             path="/"
             element={
