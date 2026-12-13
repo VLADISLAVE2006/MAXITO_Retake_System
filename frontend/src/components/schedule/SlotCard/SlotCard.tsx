@@ -1,6 +1,6 @@
 import { Tag } from "antd";
 import { UsersRound } from "lucide-react";
-import { dateLabel, type Slot } from "@/schedule";
+import { dateLabel, formatIsoDateRu, type Slot } from "@/schedule";
 import { colors } from "@/assets/theme";
 import "./SlotCard.scss";
 
@@ -21,7 +21,7 @@ export function SlotCard({
     <button className="slot-card" type="button" aria-pressed={selected} onClick={onSelect}>
       <span className="schedule-card-line">
         <span className="slot-date">
-          <strong>{dateLabel(slot.day)}</strong>
+          <strong>{slot.date ? formatIsoDateRu(slot.date) : dateLabel(slot.day)}</strong>
           <span>{slot.period} пара</span>
         </span>
         <span
@@ -48,7 +48,6 @@ export function SlotCard({
       {note && (
         <span className="schedule-card-line slot-room">
           <span>{slot.room}</span>
-          <span>В-78</span>
         </span>
       )}
     </button>

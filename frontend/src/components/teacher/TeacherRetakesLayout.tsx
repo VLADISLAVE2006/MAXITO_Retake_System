@@ -1,37 +1,70 @@
-import { useState } from "react";
-import { Outlet, Navigate, useParams, useMatch } from "react-router";
-import { disciplines, type TeacherDate } from "@/teacherRetakes";
+import { useCallback, useEffect, useState } from "react";
+import { Alert, Spin } from "antd";
+import { Navigate, Outlet, useOutletContext, useParams } from "react-router";
+import { ApiError, api, type DisciplineRead, type TeacherRetakeRead } from "@/api";
+
+export interface TeacherOutletContext {
+  disciplines: DisciplineRead[];
+  retakes: TeacherRetakeRead[];
+  refresh: () => Promise<void>;
+}
+
+export function useTeacherContext(): TeacherOutletContext {
+  return useOutletContext<TeacherOutletContext>();
+}
+
 export function TeacherRetakesLayout() {
   const { subjectId, sessionId } = useParams();
-  const [dates, setDates] = useState<TeacherDate[][]>(() =>
-    disciplines.map((item) =>
-      item.scheduled
-        ? ["2026-12-14", "2026-12-19"].map((date) => ({
-            date,
-            period: 4,
-            room: "А-219",
-            id: date,
-            capacity: 30,
-            count: date.endsWith("14") ? 6 : 10,
-          }))
-        : [],
-    ),
-  );
-  function save(index: number, slot: TeacherDate) {
-    setDates((current) =>
-      current.map((list, i) =>
-        i === index
-          ? [...list.filter((s) => s.id !== slot.id), slot].sort(
-              (a, b) => a.date.localeCompare(b.date) || a.period - b.period,
-            )
-          : list,
-      ),
+  const [disciplines, setDisciplines] = useState<DisciplineRead[]>([]);
+  const [retakes, setRetakes] = useState<TeacherRetakeRead[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    setError(null);
+    try {
+      const [disciplineList, retakeList] = await Promise.all([
+        api.teacher.disciplines(),
+        api.teacher.retakes(),
+      ]);
+      setDisciplines(disciplineList);
+      setRetakes(retakeList);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Не удалось загрузить данные преподавателя");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  if (loading) {
+    return (
+      <div style={{ display: "grid", placeItems: "center", minHeight: 280 }}>
+        <Spin size="large" />
+      </div>
     );
   }
 
-  const index = Number(subjectId) - 1;
-  const assigning = useMatch("/teacher/retakes/:subjectId/new");
-  if (subjectId && (!disciplines[index] || (assigning && disciplines[index].students === 30)))
+  if (
+    subjectId &&
+    disciplines.length > 0 &&
+    !disciplines.some((item) => item.id === Number(subjectId))
+  ) {
     return <Navigate to="/teacher/retakes" replace />;
-  return <Outlet key={[subjectId, sessionId].join(":")} context={{ dates, save, index }} />;
+  }
+
+  return (
+    <>
+      {error && (
+        <Alert type="error" message={error} showIcon style={{ marginTop: 16, marginBottom: 8 }} />
+      )}
+      <Outlet
+        key={[subjectId, sessionId].join(":")}
+        context={{ disciplines, retakes, refresh } satisfies TeacherOutletContext}
+      />
+    </>
+  );
 }

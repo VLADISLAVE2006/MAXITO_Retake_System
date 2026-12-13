@@ -1,54 +1,64 @@
-import { useTeacherRetakes, disciplines, past, label, type TeacherDate } from "@/teacherRetakes";
-import { TeacherSubjectView } from "@/components/teacher/TeacherSubjectView";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { Users } from "lucide-react";
 import { Button, Tag } from "antd";
+import type { TeacherRetakeRead } from "@/api";
+import { useTeacherContext } from "@/components/teacher/TeacherRetakesLayout";
+import { TeacherSubjectView } from "@/components/teacher/TeacherSubjectView";
+import { formatIsoDateRu } from "@/schedule";
 import "./TeacherSubjectPage.scss";
-function DateCard({ slot, previous = false }: { slot: TeacherDate; previous?: boolean }) {
+
+function DateCard({ slot, previous = false }: { slot: TeacherRetakeRead; previous?: boolean }) {
   return (
     <section
-      id={slot.date + "-" + slot.period}
+      id={`${slot.date}-${slot.time_slot.para_number}`}
       className={previous ? "date-card past" : "date-card"}
     >
       <div className="schedule-card-line">
         <h2>
-          <Link className="retake-card-link" to={slot.id}>
-            {label(slot.date)}
+          <Link className="retake-card-link" to={String(slot.id)}>
+            {formatIsoDateRu(slot.date)}
           </Link>
         </h2>
-        <Tag>{slot.period} пара</Tag>
+        <Tag>{slot.time_slot.para_number} пара</Tag>
         <span>
           <Users size={16} />
-          {slot.count}/{slot.capacity}
+          {slot.registered_count}/{slot.projected_count}
         </span>
       </div>
       <div className="schedule-card-line">
-        {slot.room}
-        <span>В-78</span>
+        <span>{slot.aud_number}</span>
+        <span>{slot.teacher_name}</span>
       </div>
     </section>
   );
 }
 
 export function TeacherSubjectPage() {
-  const { index, dates } = useTeacherRetakes();
+  const { subjectId } = useParams();
+  const { disciplines, retakes } = useTeacherContext();
   const navigate = useNavigate();
-  const slots = dates[index];
-  const closed = disciplines[index].students === 30;
+
+  const discipline = disciplines.find((d) => d.id === Number(subjectId));
+  if (!discipline) return null;
+
+  const disciplineRetakes = retakes.filter((r) => r.discipline_id === discipline.id);
+  const upcoming = disciplineRetakes.filter((r) => r.status === "scheduled" && !r.elapsed);
+  const pastOrCancelled = disciplineRetakes.filter((r) => r.status === "cancelled" || r.elapsed);
+
   return (
-    <TeacherSubjectView>
-      {!closed && (
-        <Button type="primary" onClick={() => void navigate("new")}>
-          + Добавить дату
-        </Button>
-      )}
-      {slots.map((slot) => (
+    <TeacherSubjectView discipline={discipline} retakes={disciplineRetakes}>
+      <Button type="primary" onClick={() => void navigate("new")}>
+        + Добавить дату
+      </Button>
+      {upcoming.map((slot) => (
         <DateCard key={slot.id} slot={slot} />
       ))}
-      {(closed || slots.some((s) => s.count)) && (
+      {pastOrCancelled.length > 0 && (
         <>
-          <p>Прошедшие</p>
-          <DateCard slot={past} previous />
+          <p>Прошедшие и отменённые</p>
+          {pastOrCancelled.map((slot) => (
+            <DateCard key={slot.id} slot={slot} previous />
+          ))}
         </>
       )}
     </TeacherSubjectView>

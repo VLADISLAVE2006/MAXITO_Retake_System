@@ -12,6 +12,8 @@ export interface Lesson {
 export interface Slot extends Lesson {
   id: string;
   day: number;
+  date?: string;
+  timeLabel?: string;
   course: number;
   capacity?: number;
   occupied: number;
@@ -26,9 +28,23 @@ export const periods: Record<number, [string, string]> = {
   6: ["17:40", "19:10"],
 };
 
-export const lessonTime = (period: number) => periods[period].join("–");
+export const lessonTime = (period: number) => (periods[period] ?? ["", ""]).join("–");
 export const dateLabel = (day: number) => `${day} декабря`;
 export const shortDate = (day: number) => `${day}.12`;
+
+export function formatIsoDateRu(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("ru", {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  });
+}
+
+export function formatShortIsoDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-");
+  return `${day}.${month}.${year.slice(2)}`;
+}
 
 const networks: Lesson = {
   subject: "Компьютерные сети",

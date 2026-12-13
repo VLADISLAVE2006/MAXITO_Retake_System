@@ -1,6 +1,6 @@
 import { Button, Card, Tag } from "antd";
 import { retakeStatuses, type Retake } from "@/retakes";
-import { dateLabel, lessonTime, periods, type Slot } from "@/schedule";
+import { dateLabel, formatIsoDateRu, lessonTime, periods, type Slot } from "@/schedule";
 import "./SubjectOverview.scss";
 
 const assessmentNames: Record<Retake["type"], string> = {
@@ -29,10 +29,12 @@ export function SubjectOverview({ entry, booking }: { entry: Retake; booking?: S
           <Tag variant="filled">{assessmentNames[entry.type]}</Tag>
         </div>
         <h2>{entry.subject}</h2>
-        <p>{entry.teacher}</p>
-        <Button href={details?.courseUrl} target="_blank" rel="noopener noreferrer">
-          Курс в СДО
-        </Button>
+        {entry.teacher && <p>{entry.teacher}</p>}
+        {details?.courseUrl && (
+          <Button href={details.courseUrl} target="_blank" rel="noopener noreferrer">
+            Курс в СДО
+          </Button>
+        )}
       </div>
       <div className="subject-score">
         <p>Набрано баллов</p>
@@ -57,12 +59,19 @@ export function SubjectOverview({ entry, booking }: { entry: Retake; booking?: S
         </Tag>
         {booking ? (
           <>
-            <time dateTime={`2026-12-${booking.day}T${periods[booking.period][0]}`}>
-              {dateLabel(booking.day)} 2026, {lessonTime(booking.period)}
+            <time
+              dateTime={
+                booking.date
+                  ? `${booking.date}T${booking.timeLabel?.slice(0, 5) ?? "00:00"}`
+                  : `2026-12-${booking.day}T${periods[booking.period][0]}`
+              }
+            >
+              {booking.date
+                ? `${formatIsoDateRu(booking.date)} ${booking.date.slice(0, 4)}, ${booking.timeLabel ?? lessonTime(booking.period)}`
+                : `${dateLabel(booking.day)} 2026, ${lessonTime(booking.period)}`}
             </time>
             <div className="schedule-card-line subject-booking-room">
               <span>{booking.room}</span>
-              <span>В-78</span>
             </div>
           </>
         ) : (

@@ -1,79 +1,85 @@
 import { Fragment, useState } from "react";
-import { Link, useNavigate } from "react-router";
-import { Breadcrumb, Button, ConfigProvider, Input, Progress, Select, Tag } from "antd";
+import { Link, useNavigate, useParams } from "react-router";
+import { Alert, Breadcrumb, Button, ConfigProvider, Input, Select, Tag } from "antd";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import { ApiError, api } from "@/api";
+import { formatTimeSlot, useSession } from "@/api/session";
+import { statusFilterTheme } from "@/assets/theme";
 import { ScheduleBreak } from "@/components/schedule/ScheduleBreak";
+import { useTeacherContext } from "@/components/teacher/TeacherRetakesLayout";
+import { formatIsoDateRu } from "@/schedule";
 import "@/components/schedule/LessonCard/LessonCard.scss";
-import { lessonTime } from "@/schedule";
-import { colors, statusFilterTheme } from "@/assets/theme";
-import { disciplines as courses, useTeacherRetakes } from "@/teacherRetakes";
 import "./TeacherRetakeAssignmentPage.scss";
 
 const home = "/teacher/retakes";
 const title = "Назначение пересдачи";
 const weekdays = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"];
-const iso = (offset: number) =>
-  new Date(Date.UTC(2026, 11, 14 + offset)).toISOString().slice(0, 10);
-const dayName = (date: string) =>
-  new Date(date).toLocaleDateString("ru", { day: "numeric", month: "long", timeZone: "UTC" });
-const lessons = [
-  {
-    subject: "Операционные системы",
-    room: "А-412",
-    group: "ЭФБО-03-24",
-    kind: "ПР",
-    color: colors.accent,
-  },
-  null,
-  null,
-  {
-    subject: "Веб-разработка",
-    room: "А-310",
-    group: "ЭФБО-02-24",
-    kind: "ПР",
-    color: colors.booked,
-  },
-  {
-    subject: "Операционные системы",
-    room: "А-412",
-    group: "ЭФБО-03-24",
-    kind: "ЛАБ",
-    color: colors.lab,
-  },
-  {
-    subject: "Системный анализ",
-    room: "А-306",
-    group: "ЭФБО-01-24, ЭФБО-03-24",
-    kind: "ПР",
-    color: colors.booked,
-  },
-];
+
+function addDaysIso(baseIso: string, offset: number): string {
+  const [y, m, d] = baseIso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + offset)).toISOString().slice(0, 10);
+}
+
 export function TeacherRetakeAssignmentPage() {
-  const { index: initial, dates, save: onSave } = useTeacherRetakes();
+  const { subjectId } = useParams();
+  const { disciplines, retakes, refresh } = useTeacherContext();
+  const { timeSlots } = useSession();
   const navigate = useNavigate();
-  const [course, setCourse] = useState(initial);
-  const [room, setRoom] = useState("А-219");
-  const [offset, setOffset] = useState(3);
-  const [period, setPeriod] = useState(4);
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const [disciplineId, setDisciplineId] = useState<number>(
+    Number(subjectId) || disciplines[0]?.id || 0,
+  );
+  const [audNumber, setAudNumber] = useState("А-219");
+  const [projectedCount, setProjectedCount] = useState(30);
+  const [offset, setOffset] = useState(2);
+  const [timeSlotId, setTimeSlotId] = useState<number>(() => timeSlots[0]?.id ?? 1);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   const week = Math.floor(offset / 7);
-  const date = iso(offset);
-  const parent = home + "/" + (course + 1);
-  const month = new Date(date).toLocaleString("ru", { month: "long", timeZone: "UTC" });
+  const date = addDaysIso(todayIso, offset);
+  const selectedSlot = timeSlots.find((s) => s.id === timeSlotId) ?? timeSlots[0];
+  const currentDiscipline = disciplines.find((d) => d.id === disciplineId);
+  const parent = `${home}/${disciplineId}`;
+  const month = new Date(`${date}T00:00:00Z`).toLocaleString("ru", {
+    month: "long",
+    timeZone: "UTC",
+  });
   const year = date.slice(0, 4);
-  const occupied = (p: number) =>
-    dates.some((list) => list.some((s) => s.date === date && s.period === p)) ||
-    (offset === 3 && p === 2);
-  const hasClasses = offset % 7 === 3 || offset % 7 === 5;
-  const busy = (p: number) =>
-    occupied(p) || (hasClasses && (p === 5 || lessons[p - 1]?.room === room));
-  const chosen = period && !busy(period) ? period : 0;
+
+  const occupiedSlotIds = new Set(
+    retakes.filter((r) => r.date === date && r.status === "scheduled").map((r) => r.time_slot.id),
+  );
+
+  async function handleSubmit() {
+    if (!selectedSlot || !disciplineId || !audNumber.trim()) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const created = await api.teacher.createRetake({
+        discipline_id: disciplineId,
+        date,
+        time_slot_id: selectedSlot.id,
+        aud_number: audNumber.trim(),
+        projected_count: projectedCount,
+      });
+      await refresh();
+      void navigate(`${parent}/${created.id}`, { replace: true });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Не удалось назначить пересдачу");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <>
       <Breadcrumb
         className="breadcrumb"
         items={[
           { title: <Link to={home}>Мои пересдачи</Link> },
-          { title: <Link to={parent}>{courses[course].subject}</Link> },
+          { title: <Link to={parent}>{currentDiscipline?.name ?? "Дисциплина"}</Link> },
           { title },
         ]}
       />
@@ -84,16 +90,13 @@ export function TeacherRetakeAssignmentPage() {
           </Link>
           <h1>{title}</h1>
         </div>
+        {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />}
         <div className="assignment">
           <ConfigProvider theme={statusFilterTheme}>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!chosen) return;
-                const capacity = Number(new FormData(e.currentTarget).get("capacity"));
-                const id = crypto.randomUUID();
-                onSave(course, { id, date, room, period: chosen, count: 0, capacity });
-                void navigate(parent + "/" + id, { replace: true });
+                void handleSubmit();
               }}
             >
               <label>
@@ -101,59 +104,57 @@ export function TeacherRetakeAssignmentPage() {
                 <Select
                   size="large"
                   aria-label="Дисциплина"
-                  value={course}
-                  onChange={setCourse}
-                  options={courses.flatMap((c, i) =>
-                    c.students === 30
-                      ? []
-                      : [
-                          {
-                            value: i,
-                            label: (
-                              <>
-                                {c.subject} <small>(Сем {i === 2 ? 2 : 1} из 2)</small>
-                              </>
-                            ),
-                          },
-                        ],
-                  )}
-                />
-              </label>
-              <label>
-                Аудитория
-                <Select
-                  size="large"
-                  aria-label="Аудитория"
-                  value={room}
-                  onChange={setRoom}
-                  options={["А-219", "А-310", "А-412", "А-306"].map((value) => ({
-                    value,
-                    label: (
-                      <>
-                        {value} <small>В-78</small>
-                      </>
-                    ),
+                  value={disciplineId}
+                  onChange={setDisciplineId}
+                  options={disciplines.map((c) => ({
+                    value: c.id,
+                    label: c.name,
                   }))}
                 />
               </label>
               <label>
+                Аудитория
+                <Input
+                  size="large"
+                  aria-label="Аудитория"
+                  value={audNumber}
+                  onChange={(e) => setAudNumber(e.target.value)}
+                  required
+                  maxLength={100}
+                />
+              </label>
+              <label>
                 Рекомендованное количество студентов
-                <Input type="number" defaultValue={30} name="capacity" required min={1} step={1} />
+                <Input
+                  type="number"
+                  value={projectedCount}
+                  onChange={(e) => setProjectedCount(Number(e.target.value))}
+                  required
+                  min={1}
+                  step={1}
+                />
               </label>
               <label>
                 Выбранное время
                 <output aria-live="polite">
-                  {dayName(date)}{" "}
-                  {chosen ? (
+                  {formatIsoDateRu(date)}{" "}
+                  {selectedSlot ? (
                     <>
-                      {chosen} пара <small>{lessonTime(chosen)}</small>
+                      {selectedSlot.para_number} пара <small>{formatTimeSlot(selectedSlot)}</small>
                     </>
                   ) : (
                     "· Выберите пару"
                   )}
                 </output>
               </label>
-              <Button type="primary" htmlType="submit" disabled={!chosen}>
+              <Button
+                type="primary"
+                htmlType="submit"
+                loading={submitting}
+                disabled={
+                  !selectedSlot || !audNumber.trim() || occupiedSlotIds.has(selectedSlot.id)
+                }
+              >
                 Назначить пересдачу
               </Button>
             </form>
@@ -165,9 +166,9 @@ export function TeacherRetakeAssignmentPage() {
                 aria-label="Предыдущая неделя"
                 disabled={!week}
                 icon={<ChevronLeft size={18} />}
-                onClick={() => setOffset(offset - 7)}
+                onClick={() => setOffset(Math.max(1, offset - 7))}
               />
-              {month[0].toUpperCase() + month.slice(1)} {year}  -  {16 + week} неделя
+              {month[0].toUpperCase() + month.slice(1)} {year}
               <Button
                 type="text"
                 aria-label="Следующая неделя"
@@ -177,76 +178,52 @@ export function TeacherRetakeAssignmentPage() {
             </div>
             <div className="week-days">
               {weekdays.map((name, i) => {
-                const n = week * 7 + i;
-                const d = iso(n);
+                const n = week * 7 + i + 1;
+                const d = addDaysIso(todayIso, n);
+                const hasRetakes = retakes.some((r) => r.date === d && r.status === "scheduled");
                 return (
                   <button
                     key={name}
-                    aria-label={dayName(d)}
+                    type="button"
+                    aria-label={formatIsoDateRu(d)}
                     aria-pressed={n === offset}
                     onClick={() => setOffset(n)}
                   >
                     {name}
                     <strong>{Number(d.slice(-2))}</strong>
-                    <span>
-                      {(i === 3 || i === 5) && <i />}
-                      {(dates.some((list) => list.some((s) => s.date === d)) || n === 3) && (
-                        <i className="booked-dot" />
-                      )}
-                    </span>
+                    <span>{hasRetakes && <i className="booked-dot" />}</span>
                   </button>
                 );
               })}
             </div>
             <div className="assignment-options">
-              {lessons.map((entry, i) => {
-                const p = i + 1;
-                const lesson = hasClasses ? entry : null;
-                const disabled = busy(p);
-                const percent = hasClasses ? [67, 15, 15, 15, 0, 90][i] : 100;
+              {timeSlots.map((slot, i) => {
+                const busy = occupiedSlotIds.has(slot.id);
                 return (
-                  <Fragment key={p}>
-                    {i > 0 && <ScheduleBreak label={p === 3 ? "30 мин" : "10 мин"} />}
+                  <Fragment key={slot.id}>
+                    {i > 0 && (
+                      <ScheduleBreak label={slot.para_number === 3 ? "30 мин" : "10 мин"} />
+                    )}
                     <label className="assignment-option">
                       <span className="availability">
-                        {disabled ? (
+                        {busy ? (
                           <strong>Занято</strong>
                         ) : (
-                          <>
-                            <input
-                              aria-label={p + " пара"}
-                              name="period"
-                              type="radio"
-                              checked={chosen === p}
-                              onChange={() => setPeriod(p)}
-                            />
-                            <strong>{percent}%</strong>
-                            <Progress size={["100%", 5]} showInfo={false} percent={percent} />
-                            <small>Доступность студентов</small>
-                          </>
+                          <input
+                            aria-label={`${slot.para_number} пара`}
+                            name="time_slot_id"
+                            type="radio"
+                            checked={selectedSlot?.id === slot.id}
+                            onChange={() => setTimeSlotId(slot.id)}
+                          />
                         )}
                       </span>
                       <span className="lesson-card">
                         <span className="schedule-card-line">
-                          <span>
-                            {lesson && (
-                              <Tag variant="solid" color={lesson.color}>
-                                {lesson.kind}
-                              </Tag>
-                            )}
-                            <Tag variant="filled">{p} пара</Tag>
-                          </span>
-                          {lessonTime(p)}
+                          <Tag variant="filled">{slot.para_number} пара</Tag>
+                          {formatTimeSlot(slot)}
                         </span>
-                        <strong>
-                          {lesson?.subject ?? (occupied(p) ? "Пересдача" : "Свободная пара")}
-                        </strong>
-                        {lesson && (
-                          <span className="schedule-card-line lesson-footer">
-                            <span>{lesson.room}</span>
-                            <span>{lesson.group}</span>
-                          </span>
-                        )}
+                        <strong>{busy ? "Пересдача уже назначена" : "Свободная пара"}</strong>
                       </span>
                     </label>
                   </Fragment>

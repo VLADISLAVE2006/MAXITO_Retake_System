@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vite-plus/test";
+import { buildStudentSummary, debtToRetake, retakeReadToSlot } from "./studentAdapter";
+import type { DebtRead, RegistrationRead, StudentStatistics } from "./types";
+
+describe("studentAdapter", () => {
+  it("maps DebtRead and active RegistrationRead to UI Retake", () => {
+    const debt: DebtRead = {
+      id: 7,
+      discipline_id: 3,
+      discipline_name: "Демо математика",
+      assessment_type: "exam",
+      semester_id: 1,
+      academic_year: "2025/2026",
+      course: 1,
+      semester: 2,
+      current_points: 20,
+      deadline: "2026-12-28",
+      eligible: true,
+      expired: false,
+      active_registration_id: 11,
+    };
+    const reg: RegistrationRead = {
+      id: 11,
+      student_debt_id: 7,
+      day_retake_id: 5,
+      status: "active",
+      created_at: "2026-12-14T10:00:00Z",
+      updated_at: "2026-12-14T10:00:00Z",
+      retake: {
+        id: 5,
+        discipline_id: 3,
+        discipline_name: "Демо математика",
+        responsible_teacher_id: 2,
+        teacher_name: "Демо Преподаватель",
+        date: "2026-12-21",
+        time_slot: { id: 2, para_number: 2, start_time: "10:40:00", end_time: "12:10:00" },
+        aud_number: "DEMO-101",
+        projected_count: 30,
+        registered_count: 1,
+        load_warning: false,
+        lesson_conflict: null,
+        status: "scheduled",
+        elapsed: false,
+      },
+    };
+
+    const retake = debtToRetake(debt, reg);
+    expect(retake.status).toBe("booked");
+    expect(retake.type).toBe("ЭКЗ");
+    expect(retake.teacher).toBe("Демо Преподаватель");
+    expect(retake.slot?.room).toBe("DEMO-101");
+
+    const slot = retakeReadToSlot(reg.retake);
+    expect(slot.id).toBe("5");
+    expect(slot.date).toBe("2026-12-21");
+    expect(slot.period).toBe(2);
+  });
+
+  it("computes summary counts from StudentStatistics without double-counting ineligible", () => {
+    const stats: StudentStatistics = {
+      total_debts: 4,
+      eligible_debts: 3,
+      ineligible_debts: 1,
+      registered_debts: 1,
+      unregistered_debts: 3,
+      upcoming_retakes: 1,
+      expired_debts: 0,
+      nearest_deadline: "2026-12-28",
+    };
+
+    expect(buildStudentSummary(stats, 2)).toEqual({
+      closed: 2,
+      blocked: 1,
+      unbooked: 2,
+      booked: 1,
+    });
+  });
+});

@@ -2,9 +2,18 @@ import { TeacherRetakesLayout } from "@/components/teacher/TeacherRetakesLayout"
 import { TeacherSubjectPage } from "@/pages/TeacherSubjectPage";
 import { TeacherRetakePage } from "@/pages/TeacherRetakePage";
 import { TeacherRetakeAssignmentPage } from "@/pages/TeacherRetakeAssignmentPage";
+import { ApiError, api, type DebtRead, type RegistrationRead, type StudentStatistics } from "@/api";
+import { SessionProvider, useSession } from "@/api/session";
+import {
+  buildStudentSummary,
+  debtToRetake,
+  registrationToArchiveRetake,
+  retakeReadToSlot,
+} from "@/api/studentAdapter";
+import { LoginPage } from "@/pages/LoginPage";
 import { ChevronDown } from "lucide-react";
-import { useEffect, useState } from "react";
-import { ConfigProvider } from "antd";
+import { useCallback, useEffect, useState } from "react";
+import { Alert, ConfigProvider, Spin } from "antd";
 import ruRU from "antd/locale/ru_RU";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { PortalHeader } from "../components/layout/PortalHeader";
@@ -12,58 +21,184 @@ import type { RetakeFilter } from "../components/retakes/RetakeStatusFilter";
 import { RetakesPage } from "../pages/RetakesPage";
 import { SchedulePage, useSchedulePlanner } from "../pages/SchedulePage";
 import { SubjectPage } from "../pages/SubjectPage";
-import { retakes, summary } from "../retakes";
-import { lessonTime, periods, shortDate, slots, type Slot } from "../schedule";
 import { appTheme } from "../assets/theme";
 import { TeacherRetakesPage } from "../pages/TeacherRetakesPage";
 import "./App.scss";
 
-const initialBookings = slots.filter(({ id }) => id === "database-17");
-
-export default function App() {
-  const { pathname, hash } = useLocation();
-  const [bookings, setBookings] = useState(initialBookings);
+function StudentRoutes() {
+  const { hash } = useLocation();
+  const [debts, setDebts] = useState<DebtRead[]>([]);
+  const [stats, setStats] = useState<StudentStatistics | null>(null);
+  const [registrations, setRegistrations] = useState<RegistrationRead[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<RetakeFilter>("all");
-  const planner = useSchedulePlanner(initialBookings[0]);
+  const planner = useSchedulePlanner();
+
+  const loadStudentData = useCallback(async () => {
+    setError(null);
+    try {
+      const [debtList, studentStats, regList] = await Promise.all([
+        api.student.debts(),
+        api.student.statistics(),
+        api.student.registrations.list(),
+      ]);
+      setDebts(debtList);
+      setStats(studentStats);
+      setRegistrations(regList);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Не удалось загрузить данные студента");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadStudentData();
+  }, [loadStudentData]);
+
+  if (loading) {
+    return (
+      <div style={{ display: "grid", placeItems: "center", minHeight: 280 }}>
+        <Spin size="large" />
+      </div>
+    );
+  }
+
+  const activeByDebt = new Map(
+    registrations.filter((reg) => reg.status === "active").map((reg) => [reg.student_debt_id, reg]),
+  );
+  const archivedRegistrations = registrations.filter((reg) => reg.status === "archived");
+
+  const entries = [
+    ...debts.map((debt) => debtToRetake(debt, activeByDebt.get(debt.id))),
+    ...archivedRegistrations.map(registrationToArchiveRetake),
+  ];
+
+  const bookings = registrations
+    .filter((reg) => reg.status === "active")
+    .map((reg) => retakeReadToSlot(reg.retake));
+
+  const courses = debts.map((debt) => ({
+    id: debt.discipline_id,
+    title: debt.discipline_name,
+    status: !debt.eligible
+      ? ("blocked" as const)
+      : debt.active_registration_id !== null
+        ? ("booked" as const)
+        : ("unbooked" as const),
+  }));
+
+  return (
+    <>
+      {error && (
+        <Alert type="error" message={error} showIcon style={{ marginTop: 16, marginBottom: 8 }} />
+      )}
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <Navigate to={hash === "#schedule" ? "/retakes/schedule" : "/retakes"} replace />
+          }
+        />
+        <Route
+          path="/retakes"
+          element={
+            <RetakesPage
+              entries={entries}
+              filter={filter}
+              onFilterChange={setFilter}
+              counts={buildStudentSummary(stats, archivedRegistrations.length)}
+            />
+          }
+        />
+        <Route
+          path="/retakes/schedule"
+          element={
+            <SchedulePage
+              courses={courses}
+              bookings={bookings}
+              onApply={() => {
+                void loadStudentData();
+              }}
+              planner={planner}
+            />
+          }
+        />
+        <Route
+          path="/retakes/:retakeId"
+          element={
+            <SubjectPage
+              entries={entries}
+              registrations={registrations}
+              onRefresh={loadStudentData}
+            />
+          }
+        />
+        <Route path="*" element={<Navigate to="/retakes" replace />} />
+      </Routes>
+    </>
+  );
+}
+
+function AppRoutes() {
+  const { user, loading, login, logout } = useSession();
+  const { pathname } = useLocation();
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
 
-  const entries = retakes.map((entry) => {
-    const booking = bookings.find(({ course }) => course === entry.courseId);
-    if (!booking) return entry;
-    return {
-      ...entry,
-      status: "booked" as const,
-      slot: {
-        date: `2026-12-${booking.day}T${periods[booking.period][0]}`,
-        label: `${shortDate(booking.day)}.26  ${lessonTime(booking.period)}`,
-        room: booking.room,
-      },
-    };
-  });
-
-  const courses = [1, 3].map((id) => {
-    const entry = entries.find((item) => item.id === id)!;
-    return { id, title: entry.subject, status: entry.status };
-  });
-
-  function bookSubject(slot: Slot) {
-    setBookings((current) =>
-      [...current.filter(({ course }) => course !== slot.course), slot].sort(
-        (a, b) => a.day - b.day || a.period - b.period,
-      ),
+  if (loading) {
+    return (
+      <>
+        <PortalHeader teacher={false} />
+        <main
+          className="page shell"
+          style={{ display: "grid", placeItems: "center", minHeight: 320 }}
+        >
+          <Spin size="large" />
+        </main>
+      </>
     );
-    if (planner.phase === "draft") {
-      planner.setDraft([]);
-      planner.setPhase("select");
-    }
-    if (planner.phase === "applied" && planner.view.slot.course === slot.course) {
-      planner.setView({ day: slot.day, slot });
-    }
   }
 
+  if (!user) {
+    return (
+      <>
+        <PortalHeader teacher={false} />
+        <main className="page shell">
+          <LoginPage onLogin={login} />
+        </main>
+      </>
+    );
+  }
+
+  const isTeacher = user.role === "teacher";
+
+  return (
+    <>
+      <PortalHeader teacher={isTeacher} student={user.full_name} onLogout={logout} />
+      <main className="page shell">
+        {isTeacher ? (
+          <Routes>
+            <Route path="/teacher/retakes" element={<TeacherRetakesLayout />}>
+              <Route index element={<TeacherRetakesPage />} />
+              <Route path=":subjectId" element={<TeacherSubjectPage />} />
+              <Route path=":subjectId/new" element={<TeacherRetakeAssignmentPage />} />
+              <Route path=":subjectId/:sessionId" element={<TeacherRetakePage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/teacher/retakes" replace />} />
+          </Routes>
+        ) : (
+          <StudentRoutes />
+        )}
+      </main>
+    </>
+  );
+}
+
+export default function App() {
   return (
     <ConfigProvider
       locale={ruRU}
@@ -80,54 +215,9 @@ export default function App() {
         ),
       }}
     >
-      <PortalHeader teacher={pathname.startsWith("/teacher/")} student="Иванов. И. И." />
-      <main className="page shell">
-        <Routes>
-          <Route path="/teacher/retakes" element={<TeacherRetakesLayout />}>
-            <Route index element={<TeacherRetakesPage />} />
-            <Route path=":subjectId" element={<TeacherSubjectPage />} />
-            <Route path=":subjectId/new" element={<TeacherRetakeAssignmentPage />} />
-            <Route path=":subjectId/:sessionId" element={<TeacherRetakePage />} />
-          </Route>
-          <Route
-            path="/"
-            element={
-              <Navigate to={hash === "#schedule" ? "/retakes/schedule" : "/retakes"} replace />
-            }
-          />
-          <Route
-            path="/retakes"
-            element={
-              <RetakesPage
-                entries={entries}
-                filter={filter}
-                onFilterChange={setFilter}
-                counts={{
-                  ...summary,
-                  booked: bookings.length,
-                  unbooked: summary.unbooked + initialBookings.length - bookings.length,
-                }}
-              />
-            }
-          />
-          <Route
-            path="/retakes/schedule"
-            element={
-              <SchedulePage
-                courses={[...courses, { id: 5, title: "Операционные системы", status: "blocked" }]}
-                bookings={bookings}
-                onApply={setBookings}
-                planner={planner}
-              />
-            }
-          />
-          <Route
-            path="/retakes/:retakeId"
-            element={<SubjectPage entries={entries} bookings={bookings} onBook={bookSubject} />}
-          />
-          <Route path="*" element={<Navigate to="/retakes" replace />} />
-        </Routes>
-      </main>
+      <SessionProvider>
+        <AppRoutes />
+      </SessionProvider>
     </ConfigProvider>
   );
 }
