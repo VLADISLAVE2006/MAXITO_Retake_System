@@ -51,14 +51,14 @@ Table notifications {
   user_id integer [not null, ref: > users.id]
   retake_id integer [not null, ref: > day_retakes.id]
   event_type varchar(32) [not null]
-  before json [not null]
+  before json
   after json
   is_read boolean [not null, default: false]
   created_at timestamptz [not null]
   indexes {
     (user_id, created_at, id)
   }
-  Note: 'Уведомления об изменении или отмене пересдачи'
+  Note: 'Уведомления о создании, изменении или отмене пересдачи'
 }
 
 Table semesters {

@@ -2,7 +2,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select, func
+from sqlalchemy import select, func, update
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import require_student
@@ -44,6 +44,14 @@ def mark_notification_read(notification_id: int, student: Student = Depends(stud
     notification.is_read = True
     db.commit()
     return notification
+
+
+@router.post('/notifications/read-all')
+def mark_all_notifications_read(student: Student = Depends(student_profile), db: Session = Depends(get_db)):
+    result = db.execute(update(Notification).where(Notification.user_id == student.user_id,
+                        Notification.is_read.is_(False)).values(is_read=True))
+    db.commit()
+    return {'updated_count': result.rowcount}
 
 
 def upcoming(now):

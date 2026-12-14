@@ -20,8 +20,8 @@ class NotificationRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
     retake_id: int
-    event_type: Literal['retake_changed', 'retake_cancelled']
-    before: RetakeSnapshot
+    event_type: Literal['retake_created', 'retake_changed', 'retake_cancelled']
+    before: RetakeSnapshot | None
     after: RetakeSnapshot | None
     is_read: bool
     created_at: datetime

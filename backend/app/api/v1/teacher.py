@@ -13,7 +13,7 @@ from app.models.enums import AssessmentType, RegistrationStatus, RetakeStatus, L
 from app.schemas.teacher import (TeacherProfile, DisciplineRead, DebtorRead, DisciplineStatistics,
                                  RetakeCreate, RetakeUpdate, TeacherRetakeRead, ParticipantRead, ReplacementTeacher)
 from app.schemas.schedule_period import SchedulePeriodRead
-from app.notifications import notify_registered_students, retake_snapshot
+from app.notifications import notify_debtors, notify_registered_students, retake_snapshot
 from app.services.retake_rules import RetakeSlot, compatible
 
 router = APIRouter(prefix='/teacher', tags=['teacher'])
@@ -219,6 +219,7 @@ def create_retake_for_teacher(db, data, teacher, created_by):
     r = DayRetake(**data.model_dump(), responsible_teacher_id=teacher.id, created_by=created_by, status=RetakeStatus.scheduled)
     db.add(r)
     db.flush()
+    notify_debtors(db, r)
     result = detail(db, teacher, r.id)
     db.commit()
     return result

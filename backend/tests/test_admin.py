@@ -468,3 +468,70 @@ def test_time_slot_change_notifies_but_rejected_change_does_not(admin_client, mo
     message = admin_client.get('/api/v1/student/notifications', headers=student_headers).json()[0]
     assert message['before']['start_time'] == '09:00:00'
     assert message['after']['start_time'] == '11:00:00'
+
+
+def test_new_retake_notifies_all_debtors_once_and_read_all_is_private(admin_client, monkeypatch):
+    monkeypatch.setattr(teacher, 'now_moscow', lambda: datetime(2026, 12, 13, 12, tzinfo=ZoneInfo('Europe/Moscow')))
+    db_gen = app.dependency_overrides[get_db]()
+    try:
+        db = next(db_gen)
+        db.add_all([User(id=5, role_id=2, full_name='Low points', email='low@example.invalid', password_hash='hash'),
+                    User(id=6, role_id=2, full_name='Other debt', email='other2@example.invalid', password_hash='hash'),
+                    Student(id=2, user_id=5, group_id=1), Student(id=3, user_id=6, group_id=1),
+                    StudentDebt(id=4, student_id=2, discipline_id=1, semester_id=1, current_points=2, deadline=date(2026, 12, 1)),
+                    StudentDebt(id=5, student_id=3, discipline_id=2, semester_id=1, current_points=10, deadline=date(2026, 12, 31))])
+        db.commit()
+    finally:
+        db_gen.close()
+    admin_headers = {'Authorization': 'Bearer ' + create_access_token(1)}
+    inbox = '/api/v1/student/notifications'
+    data = {'discipline_id': 1, 'responsible_teacher_id': 1, 'date': '2026-12-20',
+            'time_slot_id': 1, 'aud_number': 'A-219', 'projected_count': 10}
+    response = admin_client.post('/api/v1/admin/retakes', headers=admin_headers, json=data)
+    assert response.status_code == 201, response.text
+    for user_id in (2, 5):
+        headers = {'Authorization': 'Bearer ' + create_access_token(user_id)}
+        messages = admin_client.get(inbox, headers=headers).json()
+        assert len(messages) == 1
+        assert messages[0]['event_type'] == 'retake_created'
+        assert messages[0]['before'] is None
+        assert messages[0]['after']['date'] == '2026-12-20'
+    other_headers = {'Authorization': 'Bearer ' + create_access_token(6)}
+    assert admin_client.get(inbox, headers=other_headers).json() == []
+    student_headers = {'Authorization': 'Bearer ' + create_access_token(2)}
+    assert admin_client.post(inbox + '/read-all', headers=student_headers).json() == {'updated_count': 1}
+    assert admin_client.post(inbox + '/read-all', headers=student_headers).json() == {'updated_count': 0}
+    assert admin_client.get(inbox, params={'unread_only': 'true'}, headers=student_headers).json() == []
+    low_headers = {'Authorization': 'Bearer ' + create_access_token(5)}
+    assert len(admin_client.get(inbox, params={'unread_only': 'true'}, headers=low_headers).json()) == 1
+    assert admin_client.post(inbox + '/read-all').status_code == 401
+    assert admin_client.post(inbox + '/read-all', headers=admin_headers).status_code == 403
+
+
+def test_retake_creation_rolls_back_if_notifications_fail(admin_client, monkeypatch):
+    monkeypatch.setattr(teacher, 'now_moscow', lambda: datetime(2026, 12, 13, 12, tzinfo=ZoneInfo('Europe/Moscow')))
+    def fail(*args):
+        raise RuntimeError('notification failure')
+    monkeypatch.setattr(teacher, 'notify_debtors', fail, raising=False)
+    headers = {'Authorization': 'Bearer ' + create_access_token(1)}
+    data = {'discipline_id': 1, 'responsible_teacher_id': 1, 'date': '2026-12-20',
+            'time_slot_id': 1, 'aud_number': 'A', 'projected_count': 10}
+    with pytest.raises(RuntimeError, match='notification failure'):
+        admin_client.post('/api/v1/admin/retakes', headers=headers, json=data)
+    items = admin_client.get('/api/v1/admin/disciplines/1', headers=headers).json()['retakes']
+    assert [item['id'] for item in items] == [1]
+
+
+def test_teacher_creating_retake_notifies_debtors(admin_client, monkeypatch):
+    monkeypatch.setattr(teacher, 'now_moscow', lambda: datetime(2026, 12, 13, 12, tzinfo=ZoneInfo('Europe/Moscow')))
+    admin_headers = {'Authorization': 'Bearer ' + create_access_token(1)}
+    teacher_headers = {'Authorization': 'Bearer ' + create_access_token(3)}
+    student_headers = {'Authorization': 'Bearer ' + create_access_token(2)}
+    assert admin_client.put('/api/v1/admin/schedule-period', headers=admin_headers,
+                            json={'start_date': '2026-12-01', 'end_date': '2026-12-31'}).status_code == 200
+    result = admin_client.post('/api/v1/teacher/retakes', headers=teacher_headers,
+                               json={'discipline_id': 1, 'date': '2026-12-20', 'time_slot_id': 1,
+                                     'aud_number': 'A', 'projected_count': 10})
+    assert result.status_code == 201, result.text
+    messages = admin_client.get('/api/v1/student/notifications', headers=student_headers).json()
+    assert len(messages) == 1 and messages[0]['event_type'] == 'retake_created'

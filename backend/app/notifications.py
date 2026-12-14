@@ -21,3 +21,11 @@ def notify_registered_students(db, retake, event_type, before, after):
                                  Registration.status == RegistrationStatus.active).distinct()).all()
     db.add_all([Notification(user_id=user_id, retake_id=retake.id, event_type=event_type,
                              before=before, after=after) for user_id in user_ids])
+
+
+def notify_debtors(db, retake):
+    user_ids = db.scalars(select(Student.user_id).join(StudentDebt, StudentDebt.student_id == Student.id)
+                          .where(StudentDebt.discipline_id == retake.discipline_id).distinct()).all()
+    snapshot = retake_snapshot(db, retake)
+    db.add_all([Notification(user_id=user_id, retake_id=retake.id, event_type='retake_created',
+                             before=None, after=snapshot) for user_id in user_ids])
