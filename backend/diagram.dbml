@@ -46,6 +46,21 @@ Table schedule_period {
   Note: 'Одна запись: id = 1; даты обе пустые или start_date <= end_date'
 }
 
+Table notifications {
+  id integer [pk, increment, not null]
+  user_id integer [not null, ref: > users.id]
+  retake_id integer [not null, ref: > day_retakes.id]
+  event_type varchar(32) [not null]
+  before json [not null]
+  after json
+  is_read boolean [not null, default: false]
+  created_at timestamptz [not null]
+  indexes {
+    (user_id, created_at, id)
+  }
+  Note: 'Уведомления об изменении или отмене пересдачи'
+}
+
 Table semesters {
   id integer [pk, increment, not null]
   academic_year varchar(9) [not null]

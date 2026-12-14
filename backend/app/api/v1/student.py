@@ -8,9 +8,10 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import require_student
 from app.core.database import get_db
 from app.models import (User, Student, StudentGroup, StudentDebt, Discipline, Semester,
-                        Registration, DayRetake, TimeSlot, Teacher, ScheduleLesson)
+                        Registration, DayRetake, TimeSlot, Teacher, ScheduleLesson, Notification)
 from app.models.enums import RegistrationStatus, RetakeStatus
 from app.schemas.student import StudentProfile, DebtRead, StudentStatistics, RetakeRead
+from app.schemas.notification import NotificationRead
 
 router = APIRouter(prefix='/student', tags=['student'])
 
@@ -24,6 +25,25 @@ def student_profile(user: User = Depends(require_student), db: Session = Depends
     if student is None:
         raise HTTPException(403, 'Student profile missing')
     return student
+
+
+@router.get('/notifications', response_model=list[NotificationRead])
+def notifications(unread_only: bool = False, student: Student = Depends(student_profile), db: Session = Depends(get_db)):
+    stmt = select(Notification).where(Notification.user_id == student.user_id)
+    if unread_only:
+        stmt = stmt.where(Notification.is_read.is_(False))
+    return db.scalars(stmt.order_by(Notification.created_at.desc(), Notification.id.desc())).all()
+
+
+@router.patch('/notifications/{notification_id}/read', response_model=NotificationRead)
+def mark_notification_read(notification_id: int, student: Student = Depends(student_profile), db: Session = Depends(get_db)):
+    notification = db.scalar(select(Notification).where(Notification.id == notification_id,
+                             Notification.user_id == student.user_id))
+    if notification is None:
+        raise HTTPException(404, 'Notification not found')
+    notification.is_read = True
+    db.commit()
+    return notification
 
 
 def upcoming(now):

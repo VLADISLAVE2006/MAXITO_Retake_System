@@ -13,6 +13,7 @@ from app.models.enums import AssessmentType, RegistrationStatus, RetakeStatus, L
 from app.schemas.teacher import (TeacherProfile, DisciplineRead, DebtorRead, DisciplineStatistics,
                                  RetakeCreate, RetakeUpdate, TeacherRetakeRead, ParticipantRead, ReplacementTeacher)
 from app.schemas.schedule_period import SchedulePeriodRead
+from app.notifications import notify_registered_students, retake_snapshot
 
 router = APIRouter(prefix='/teacher', tags=['teacher'])
 
@@ -238,8 +239,12 @@ def edit_retake(retake_id: int, data: RetakeUpdate, teacher: Teacher = Depends(t
         raise HTTPException(409, 'New date exceeds a registered student deadline')
     if day != r.date:
         validate_student_daily_limits(db, r, day)
+    before = retake_snapshot(db, r)
     for key, value in changes.items():
         setattr(r, key, value)
+    after = retake_snapshot(db, r)
+    if before != after:
+        notify_registered_students(db, r, 'retake_changed', before, after)
     db.flush()
     result = detail(db, teacher, r.id)
     db.commit()
@@ -248,6 +253,7 @@ def edit_retake(retake_id: int, data: RetakeUpdate, teacher: Teacher = Depends(t
 @router.delete('/retakes/{retake_id}', status_code=204)
 def cancel_retake(retake_id: int, teacher: Teacher = Depends(teacher_profile), db: Session = Depends(get_db)):
     r = editable(db, teacher, retake_id)
+    notify_registered_students(db, r, 'retake_cancelled', retake_snapshot(db, r), None)
     r.status = RetakeStatus.cancelled
     db.execute(update(Registration).where(Registration.day_retake_id == r.id, Registration.status == RegistrationStatus.active).values(status=RegistrationStatus.cancelled))
     db.commit()
