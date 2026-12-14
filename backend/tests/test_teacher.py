@@ -100,6 +100,11 @@ def test_lesson_conflict(client,kind,expected):
     ('credit', ['credit'], 'active', 200),
     ('credit', ['credit', 'credit'], 'active', 409),
     ('exam', ['credit'], 'cancelled', 200),
+    ('coursework', ['credit'], 'active', 409),
+    ('credit', ['coursework'], 'active', 409),
+    ('exam', ['coursework'], 'active', 409),
+    ('coursework', ['exam'], 'active', 409),
+    ('coursework', ['coursework'], 'active', 409),
 ])
 def test_move_checks_student_daily_limit(client, moving_type, other_types, other_status, expected):
     from app.models import StudentGroup, Student, StudentDebt, Semester, DayRetake, Registration

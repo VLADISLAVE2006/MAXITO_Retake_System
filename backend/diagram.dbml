@@ -1,6 +1,7 @@
 Enum assessment_type {
   credit
   exam
+  coursework
 }
 
 Enum role_code {

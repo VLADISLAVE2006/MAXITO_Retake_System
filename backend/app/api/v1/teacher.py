@@ -188,7 +188,7 @@ def validate_student_daily_limits(db, retake, new_date):
     counts = {}
     for student_id, kind in rows:
         counts[student_id] = counts.get(student_id, 0) + 1
-        if moving_kind == AssessmentType.exam or kind == AssessmentType.exam or counts[student_id] >= 2:
+        if moving_kind != AssessmentType.credit or kind != AssessmentType.credit or counts[student_id] >= 2:
             raise HTTPException(409, 'Daily retake limit exceeded for a registered student')
 
 @router.post('/retakes', response_model=TeacherRetakeRead, status_code=201)

@@ -10,6 +10,7 @@ class RoleCode(StrEnum):
 class AssessmentType(StrEnum):
     credit = 'credit'
     exam = 'exam'
+    coursework = 'coursework'
 
 
 class LessonType(StrEnum):

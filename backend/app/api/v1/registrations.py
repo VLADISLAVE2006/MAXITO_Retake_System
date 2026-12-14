@@ -67,7 +67,7 @@ def validate_daily_limit(db, student, debt, retake, exclude_registration_id=None
         stmt = stmt.where(Registration.id != exclude_registration_id)
     existing = db.scalars(stmt).all()
     kind = db.get(Discipline, debt.discipline_id).assessment_type
-    if existing and (kind == AssessmentType.exam or AssessmentType.exam in existing or len(existing) >= 2):
+    if existing and (kind != AssessmentType.credit or any(item != AssessmentType.credit for item in existing) or len(existing) >= 2):
         raise HTTPException(409, 'Daily retake limit exceeded')
 
 

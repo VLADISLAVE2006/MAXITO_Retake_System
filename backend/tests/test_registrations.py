@@ -13,6 +13,12 @@ P = '/api/v1/student/registrations'
     ('credit', 'exam', 1, 409),
     ('exam', 'credit', 1, 409),
     ('exam', 'exam', 1, 409),
+    ('credit', 'coursework', 1, 409),
+    ('coursework', 'credit', 1, 409),
+    ('exam', 'coursework', 1, 409),
+    ('coursework', 'exam', 1, 409),
+    ('coursework', 'coursework', 1, 409),
+    ('credit', 'coursework', 0, 201),
 ])
 def test_daily_limit_for_new_registration(client, existing_kind, new_kind, existing_count, expected):
     from datetime import date
@@ -91,6 +97,26 @@ def test_transfer_to_day_with_another_retake_is_rejected(client):
     db = next(gen)
     try:
         db.add(Discipline(id=10, name='Credit', assessment_type='credit'))
+        db.add(StudentDebt(id=10, student_id=1, discipline_id=10, semester_id=1, current_points=10, deadline=date(2026, 12, 20)))
+        db.add(DayRetake(id=10, discipline_id=10, responsible_teacher_id=1, created_by=2, time_slot_id=1, date=date(2026, 12, 19), aud_number='A', projected_count=1, status='scheduled'))
+        db.add(DayRetake(id=11, discipline_id=1, responsible_teacher_id=1, created_by=2, time_slot_id=1, date=date(2026, 12, 19), aud_number='A', projected_count=1, status='scheduled'))
+        db.add(Registration(student_debt_id=10, day_retake_id=10, status='active'))
+        db.commit()
+    finally:
+        gen.close()
+    assert client.patch(P+'/1', json={'day_retake_id': 11}).status_code == 409
+    assert next(item for item in client.get(P).json() if item['id'] == 1)['status'] == 'active'
+
+
+def test_transfer_to_day_with_coursework_is_rejected(client):
+    from app.main import app
+    from app.core.database import get_db
+    from app.models import Discipline, StudentDebt, DayRetake, Registration
+    from datetime import date
+    gen = app.dependency_overrides[get_db]()
+    db = next(gen)
+    try:
+        db.add(Discipline(id=10, name='Coursework', assessment_type='coursework'))
         db.add(StudentDebt(id=10, student_id=1, discipline_id=10, semester_id=1, current_points=10, deadline=date(2026, 12, 20)))
         db.add(DayRetake(id=10, discipline_id=10, responsible_teacher_id=1, created_by=2, time_slot_id=1, date=date(2026, 12, 19), aud_number='A', projected_count=1, status='scheduled'))
         db.add(DayRetake(id=11, discipline_id=1, responsible_teacher_id=1, created_by=2, time_slot_id=1, date=date(2026, 12, 19), aud_number='A', projected_count=1, status='scheduled'))
