@@ -41,6 +41,17 @@ def test_read(client):
     assert client.get(p+'/disciplines/1/statistics').json()['total_debts']==0
     assert client.get(p+'/disciplines/2/debtors').status_code==404
 
+
+def test_retake_auditorium_with_building(client):
+    p = '/api/v1/teacher/retakes'
+    data = dict(discipline_id=1, date='2026-12-17', time_slot_id=1,
+                aud_number='А-219 В-78', projected_count=10)
+    response = client.post(p, json=data)
+    assert response.status_code == 201, response.text
+    assert response.json()['aud_number'] == 'А-219 В-78'
+    url = p + '/' + str(response.json()['id'])
+    assert client.get(url).json()['aud_number'] == 'А-219 В-78'
+
 def test_lifecycle(client):
     p='/api/v1/teacher/retakes'
     data=dict(discipline_id=1,date='2026-12-17',time_slot_id=1,aud_number='A',projected_count=10)
