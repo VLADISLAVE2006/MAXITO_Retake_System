@@ -4,11 +4,13 @@ from enum import StrEnum
 class RoleCode(StrEnum):
     student = 'student'
     teacher = 'teacher'
+    admin = 'admin'
 
 
 class AssessmentType(StrEnum):
     credit = 'credit'
     exam = 'exam'
+    coursework = 'coursework'
 
 
 class LessonType(StrEnum):

@@ -2,15 +2,16 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select, func
+from sqlalchemy import select, func, update
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import require_student
 from app.core.database import get_db
 from app.models import (User, Student, StudentGroup, StudentDebt, Discipline, Semester,
-                        Registration, DayRetake, TimeSlot, Teacher, ScheduleLesson)
+                        Registration, DayRetake, TimeSlot, Teacher, ScheduleLesson, Notification)
 from app.models.enums import RegistrationStatus, RetakeStatus
 from app.schemas.student import StudentProfile, DebtRead, StudentStatistics, RetakeRead
+from app.schemas.notification import NotificationRead
 
 router = APIRouter(prefix='/student', tags=['student'])
 
@@ -24,6 +25,33 @@ def student_profile(user: User = Depends(require_student), db: Session = Depends
     if student is None:
         raise HTTPException(403, 'Student profile missing')
     return student
+
+
+@router.get('/notifications', response_model=list[NotificationRead])
+def notifications(unread_only: bool = False, student: Student = Depends(student_profile), db: Session = Depends(get_db)):
+    stmt = select(Notification).where(Notification.user_id == student.user_id)
+    if unread_only:
+        stmt = stmt.where(Notification.is_read.is_(False))
+    return db.scalars(stmt.order_by(Notification.created_at.desc(), Notification.id.desc())).all()
+
+
+@router.patch('/notifications/{notification_id}/read', response_model=NotificationRead)
+def mark_notification_read(notification_id: int, student: Student = Depends(student_profile), db: Session = Depends(get_db)):
+    notification = db.scalar(select(Notification).where(Notification.id == notification_id,
+                             Notification.user_id == student.user_id))
+    if notification is None:
+        raise HTTPException(404, 'Notification not found')
+    notification.is_read = True
+    db.commit()
+    return notification
+
+
+@router.post('/notifications/read-all')
+def mark_all_notifications_read(student: Student = Depends(student_profile), db: Session = Depends(get_db)):
+    result = db.execute(update(Notification).where(Notification.user_id == student.user_id,
+                        Notification.is_read.is_(False)).values(is_read=True))
+    db.commit()
+    return {'updated_count': result.rowcount}
 
 
 def upcoming(now):
@@ -51,7 +79,7 @@ def debt_rows(db, student_id, now, debt_id=None):
 def debt_read(row, now):
     debt, discipline, semester, registration_id = row
     return DebtRead(id=debt.id, discipline_id=discipline.id, discipline_name=discipline.name,
-                    assessment_type=discipline.assessment_type, semester_id=semester.id,
+                    assessment_type=discipline.assessment_type, sdo_url=discipline.sdo_url, semester_id=semester.id,
                     academic_year=semester.academic_year, course=semester.course, semester=semester.semester,
                     current_points=debt.current_points, deadline=debt.deadline,
                     eligible=debt.current_points >= 10, expired=debt.deadline < now.date(),

@@ -25,21 +25,20 @@ def validate_schedule(db, student, debt, target, exclude_id=None):
             .join(StudentDebt, StudentDebt.id == Registration.student_debt_id)
             .join(DayRetake, DayRetake.id == Registration.day_retake_id)
             .join(Discipline, Discipline.id == StudentDebt.discipline_id)
-            .where(StudentDebt.student_id == student.id, Registration.status == RS.active,
+            .where(StudentDebt.student_id == student.id, Registration.status.in_([RS.active, RS.archived]),
                    DayRetake.status == RetakeStatus.scheduled, DayRetake.date == target.date))
     if exclude_id is not None:
         stmt = stmt.where(Registration.id != exclude_id)
-    # Match the optimizer: only effectively active registrations count.
-    stmt = stmt.join(TimeSlot, TimeSlot.id == DayRetake.time_slot_id).where(api.upcoming(api.moscow_now()))
-    chosen = [RetakeSlot(day, slot, kind == AssessmentType.exam)
+    chosen = [RetakeSlot(day, slot, kind != AssessmentType.credit)
               for day, slot, kind in db.execute(stmt)]
     option = RetakeSlot(target.date, target.time_slot_id,
-                        db.get(Discipline, debt.discipline_id).assessment_type == AssessmentType.exam)
+                        db.get(Discipline, debt.discipline_id).assessment_type != AssessmentType.credit)
     if not compatible(option, chosen):
         raise HTTPException(409, 'Retake schedule conflict: maximum two credits or one exam per day; no overlapping slots')
 
 
 def lock_debt(db, student, debt_id):
+    db.execute(select(Student.id).where(Student.id == student.id).with_for_update()).scalar_one()
     debt = db.scalar(select(StudentDebt).where(StudentDebt.id == debt_id,
                      StudentDebt.student_id == student.id).with_for_update())
     if debt is None:

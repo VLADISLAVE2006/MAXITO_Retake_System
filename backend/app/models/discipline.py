@@ -10,6 +10,7 @@ class Discipline(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(255))
     assessment_type: Mapped[AssessmentType] = mapped_column(Enum(AssessmentType, name='assessment_type'))
+    sdo_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
 
 
 class ControlledDiscipline(Base):

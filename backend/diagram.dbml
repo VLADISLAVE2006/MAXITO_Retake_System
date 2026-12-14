@@ -1,11 +1,13 @@
 Enum assessment_type {
   credit
   exam
+  coursework
 }
 
 Enum role_code {
   student
   teacher
+  admin
 }
 
 Enum retake_status {
@@ -29,12 +31,35 @@ Table disciplines {
   id integer [pk, increment, not null]
   name varchar(255) [not null]
   assessment_type assessment_type [not null]
+  sdo_url varchar(2048)
 }
 
 Table roles {
   id integer [pk, increment, not null]
   code role_code [not null, unique]
   name varchar(100) [not null]
+}
+
+Table schedule_period {
+  id integer [pk, not null]
+  start_date date
+  end_date date
+  Note: 'Одна запись: id = 1; даты обе пустые или start_date <= end_date'
+}
+
+Table notifications {
+  id integer [pk, increment, not null]
+  user_id integer [not null, ref: > users.id]
+  retake_id integer [not null, ref: > day_retakes.id]
+  event_type varchar(32) [not null]
+  before json
+  after json
+  is_read boolean [not null, default: false]
+  created_at timestamptz [not null]
+  indexes {
+    (user_id, created_at, id)
+  }
+  Note: 'Уведомления о создании, изменении или отмене пересдачи'
 }
 
 Table semesters {

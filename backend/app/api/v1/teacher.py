@@ -3,13 +3,18 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select, func, update
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.orm import aliased
 from app.api.dependencies import require_teacher
 from app.core.database import get_db
 from app.models import (Teacher, User, ControlledDiscipline, Discipline, StudentDebt, Student,
-                        StudentGroup, Semester, Registration, DayRetake, TimeSlot, ScheduleLesson)
-from app.models.enums import RegistrationStatus, RetakeStatus, LessonType
+                        StudentGroup, Semester, Registration, DayRetake, TimeSlot, ScheduleLesson, SchedulePeriod)
+from app.models.enums import AssessmentType, RegistrationStatus, RetakeStatus, LessonType
 from app.schemas.teacher import (TeacherProfile, DisciplineRead, DebtorRead, DisciplineStatistics,
                                  RetakeCreate, RetakeUpdate, TeacherRetakeRead, ParticipantRead, ReplacementTeacher)
+from app.schemas.schedule_period import SchedulePeriodRead
+from app.notifications import notify_debtors, notify_registered_students, retake_snapshot
+from app.services.retake_rules import RetakeSlot, compatible
 
 router = APIRouter(prefix='/teacher', tags=['teacher'])
 
@@ -35,6 +40,12 @@ def upcoming(now):
 @router.get('/profile', response_model=TeacherProfile)
 def profile(teacher: Teacher = Depends(teacher_profile), user: User = Depends(require_teacher)):
     return TeacherProfile(id=teacher.id, user_id=user.id, full_name=user.full_name, email=user.email)
+
+
+@router.get('/schedule-period', response_model=SchedulePeriodRead)
+def schedule_period(teacher: Teacher = Depends(teacher_profile), db: Session = Depends(get_db)):
+    period = db.get(SchedulePeriod, 1)
+    return period if period else SchedulePeriodRead(start_date=None, end_date=None)
 
 @router.get('/disciplines', response_model=list[DisciplineRead])
 def disciplines(teacher: Teacher = Depends(teacher_profile), db: Session = Depends(get_db)):
@@ -141,7 +152,8 @@ def editable(db, teacher, retake_id, *, replacement_only=False, target_id=None):
     # Lock teacher rows in consistent order before locking the retake.
     ids = sorted({teacher.id, target_id or teacher.id})
     db.execute(select(Teacher.id).where(Teacher.id.in_(ids)).order_by(Teacher.id).with_for_update()).all()
-    r = db.scalar(select(DayRetake).where(DayRetake.id == retake_id, DayRetake.discipline_id.in_(controlled(teacher))).with_for_update())
+    r = db.scalar(select(DayRetake).where(DayRetake.id == retake_id, DayRetake.discipline_id.in_(controlled(teacher)))
+                  .with_for_update().execution_options(populate_existing=True))
     if r is None:
         raise HTTPException(404, 'Retake not found')
     if r.responsible_teacher_id != teacher.id:
@@ -153,14 +165,61 @@ def editable(db, teacher, retake_id, *, replacement_only=False, target_id=None):
         raise HTTPException(409, 'At least 24 hours required')
     return r
 
+
+def validate_student_daily_limits(db, retake, new_date, new_slot):
+    student_ids = (select(StudentDebt.student_id)
+                   .join(Registration, Registration.student_debt_id == StudentDebt.id)
+                   .where(Registration.day_retake_id == retake.id,
+                          Registration.status == RegistrationStatus.active))
+    try:
+        db.execute(select(Student.id).where(Student.id.in_(student_ids)).order_by(Student.id)
+                   .with_for_update(nowait=True)).all()
+    except DBAPIError as exc:
+        if getattr(exc.orig, 'sqlstate', None) == '55P03':
+            db.rollback()
+            raise HTTPException(409, 'Student registrations are being updated; retry') from exc
+        raise
+
+    other_debt = aliased(StudentDebt)
+    other_registration = aliased(Registration)
+    other_retake = aliased(DayRetake)
+    other_discipline = aliased(Discipline)
+    rows = db.execute(
+        select(other_debt.student_id, other_discipline.assessment_type, other_retake.time_slot_id)
+        .select_from(other_registration)
+        .join(other_debt, other_debt.id == other_registration.student_debt_id)
+        .join(other_retake, other_retake.id == other_registration.day_retake_id)
+        .join(other_discipline, other_discipline.id == other_retake.discipline_id)
+        .where(other_debt.student_id.in_(student_ids), other_retake.date == new_date,
+               other_retake.id != retake.id, other_retake.status == RetakeStatus.scheduled,
+               other_registration.status.in_([RegistrationStatus.active, RegistrationStatus.archived]))
+    ).all()
+    moving_kind = db.get(Discipline, retake.discipline_id).assessment_type
+    schedules = {}
+    for student_id, kind, slot_id in rows:
+        schedules.setdefault(student_id, []).append(RetakeSlot(new_date, slot_id, kind != AssessmentType.credit))
+    candidate = RetakeSlot(new_date, new_slot, moving_kind != AssessmentType.credit)
+    for schedule in schedules.values():
+        if not compatible(candidate, schedule):
+            raise HTTPException(409, 'Daily retake limit exceeded for a registered student')
+
 @router.post('/retakes', response_model=TeacherRetakeRead, status_code=201)
 def create_retake(data: RetakeCreate, teacher: Teacher = Depends(teacher_profile), db: Session = Depends(get_db)):
+    period = db.scalar(select(SchedulePeriod).where(SchedulePeriod.id == 1).with_for_update())
+    today = now_moscow().date()
+    if period is None or period.start_date is None or not period.start_date <= today <= period.end_date:
+        raise HTTPException(409, 'Schedule formation period is not active')
+    return create_retake_for_teacher(db, data, teacher, teacher.user_id)
+
+
+def create_retake_for_teacher(db, data, teacher, created_by):
     lock_teacher(db, teacher)
     check_discipline(db, teacher, data.discipline_id)
     validate_slot(db, teacher, data.date, data.time_slot_id)
-    r = DayRetake(**data.model_dump(), responsible_teacher_id=teacher.id, created_by=teacher.user_id, status=RetakeStatus.scheduled)
+    r = DayRetake(**data.model_dump(), responsible_teacher_id=teacher.id, created_by=created_by, status=RetakeStatus.scheduled)
     db.add(r)
     db.flush()
+    notify_debtors(db, r)
     result = detail(db, teacher, r.id)
     db.commit()
     return result
@@ -182,8 +241,14 @@ def edit_retake(retake_id: int, data: RetakeUpdate, teacher: Teacher = Depends(t
     if day != r.date and db.scalar(select(Registration.id).join(StudentDebt, StudentDebt.id == Registration.student_debt_id).where(
         Registration.day_retake_id == r.id, Registration.status == RegistrationStatus.active, StudentDebt.deadline < day)) is not None:
         raise HTTPException(409, 'New date exceeds a registered student deadline')
+    if day != r.date or slot != r.time_slot_id:
+        validate_student_daily_limits(db, r, day, slot)
+    before = retake_snapshot(db, r)
     for key, value in changes.items():
         setattr(r, key, value)
+    after = retake_snapshot(db, r)
+    if before != after:
+        notify_registered_students(db, r, 'retake_changed', before, after)
     db.flush()
     result = detail(db, teacher, r.id)
     db.commit()
@@ -192,6 +257,7 @@ def edit_retake(retake_id: int, data: RetakeUpdate, teacher: Teacher = Depends(t
 @router.delete('/retakes/{retake_id}', status_code=204)
 def cancel_retake(retake_id: int, teacher: Teacher = Depends(teacher_profile), db: Session = Depends(get_db)):
     r = editable(db, teacher, retake_id)
+    notify_registered_students(db, r, 'retake_cancelled', retake_snapshot(db, r), None)
     r.status = RetakeStatus.cancelled
     db.execute(update(Registration).where(Registration.day_retake_id == r.id, Registration.status == RegistrationStatus.active).values(status=RegistrationStatus.cancelled))
     db.commit()

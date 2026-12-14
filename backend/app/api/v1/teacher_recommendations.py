@@ -25,7 +25,7 @@ def recommendations(discipline_id: int, date: Date, time_slot_id: int,
         StudentDebt.discipline_id == discipline_id, StudentDebt.current_points >= 10,
         StudentDebt.deadline >= date).distinct()
     audience = set(db.scalars(audience_query))
-    potential = RetakeSlot(date, time_slot_id, discipline.assessment_type == AssessmentType.exam)
+    potential = RetakeSlot(date, time_slot_id, discipline.assessment_type != AssessmentType.credit)
     alternatives = defaultdict(lambda: defaultdict(set))
     if audience:
         rows = db.execute(select(StudentDebt.student_id, StudentDebt.id, DayRetake.time_slot_id,
@@ -35,5 +35,5 @@ def recommendations(discipline_id: int, date: Date, time_slot_id: int,
             .where(StudentDebt.student_id.in_(audience_query), StudentDebt.discipline_id != discipline_id,
                    DayRetake.date == date, DayRetake.status == RetakeStatus.scheduled))
         for student, debt, slot, kind in rows:
-            alternatives[student][debt].add(RetakeSlot(date, slot, kind == AssessmentType.exam))
+            alternatives[student][debt].add(RetakeSlot(date, slot, kind != AssessmentType.credit))
     return evaluate(potential, audience, alternatives)

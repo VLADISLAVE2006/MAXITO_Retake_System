@@ -61,6 +61,20 @@ def test_profile_and_debts(client):
     assert client.get('/api/v1/student/debts/2').status_code == 404
 
 
+def test_debt_includes_optional_sdo_course_url(client):
+    detail = '/api/v1/student/debts/1'
+    assert client.get(detail).json()['sdo_url'] is None
+    db_gen = app.dependency_overrides[get_db]()
+    try:
+        db = next(db_gen)
+        db.get(Discipline, 1).sdo_url = 'https://sdo.example.edu/course/42'
+        db.commit()
+    finally:
+        db_gen.close()
+    assert client.get(detail).json()['sdo_url'] == 'https://sdo.example.edu/course/42'
+    assert client.get('/api/v1/student/debts').json()[0]['sdo_url'] == 'https://sdo.example.edu/course/42'
+
+
 def test_statistics(client):
     data = client.get('/api/v1/student/statistics').json()
     assert data['total_debts'] == data['registered_debts'] == data['upcoming_retakes'] == 1
