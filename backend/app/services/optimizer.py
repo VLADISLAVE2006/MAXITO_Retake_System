@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from time import monotonic
+from app.services.retake_rules import compatible
 
 @dataclass(frozen=True)
 class Option:
@@ -10,14 +11,6 @@ class Option:
     exam: bool
     cost: int
 
-
-def compatible(o, chosen):
-    same_day = [p for p in chosen if p.day == o.day]
-    if any(p.slot == o.slot for p in same_day):
-        return False
-    if o.exam:
-        return not same_day
-    return len(same_day) < 2 and not any(p.exam for p in same_day)
 
 
 def optimize(options, fixed, mandatory, base, original, seconds=3):
