@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import date as Date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select, func, update
@@ -11,9 +11,11 @@ from app.models import (Teacher, User, ControlledDiscipline, Discipline, Student
                         StudentGroup, Semester, Registration, DayRetake, TimeSlot, ScheduleLesson, SchedulePeriod)
 from app.models.enums import AssessmentType, RegistrationStatus, RetakeStatus, LessonType
 from app.schemas.teacher import (TeacherProfile, DisciplineRead, DebtorRead, DisciplineStatistics,
-                                 RetakeCreate, RetakeUpdate, TeacherRetakeRead, ParticipantRead, ReplacementTeacher)
+                                 RetakeCreate, RetakeUpdate, TeacherRetakeRead, ParticipantRead, ReplacementTeacher,
+                                 TeacherRecommendation)
 from app.schemas.schedule_period import SchedulePeriodRead
 from app.notifications import notify_registered_students, retake_snapshot
+from app.teacher_recommendations import recommendations as calculate_recommendations
 
 router = APIRouter(prefix='/teacher', tags=['teacher'])
 
@@ -39,6 +41,15 @@ def upcoming(now):
 @router.get('/profile', response_model=TeacherProfile)
 def profile(teacher: Teacher = Depends(teacher_profile), user: User = Depends(require_teacher)):
     return TeacherProfile(id=teacher.id, user_id=user.id, full_name=user.full_name, email=user.email)
+
+
+@router.get('/recommendations', response_model=TeacherRecommendation)
+def recommendations(discipline_id: int, date: Date, time_slot_id: int,
+                    teacher: Teacher = Depends(teacher_profile), db: Session = Depends(get_db)):
+    check_discipline(db, teacher, discipline_id)
+    if db.get(TimeSlot, time_slot_id) is None:
+        raise HTTPException(404, 'Time slot not found')
+    return calculate_recommendations(db, db.get(Discipline, discipline_id), date, time_slot_id)
 
 
 @router.get('/schedule-period', response_model=SchedulePeriodRead)
