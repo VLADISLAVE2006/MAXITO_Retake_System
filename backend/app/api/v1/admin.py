@@ -1,7 +1,10 @@
 from typing import Literal
 from datetime import date
+from io import BytesIO
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from openpyxl import Workbook
+from openpyxl.styles import Font
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -93,6 +96,40 @@ def calendar(discipline_id: int | None = Query(default=None, gt=0),
         stmt = stmt.where(DayRetake.date <= date_to)
     rows = db.execute(stmt.order_by(DayRetake.date, TimeSlot.start_time, DayRetake.id)).all()
     return calendar_items(db, rows)
+
+
+@router.get('/retakes/export.xlsx')
+def export_retakes(db: Session = Depends(get_db)):
+    rows = db.execute(calendar_query().where(DayRetake.status == RetakeStatus.scheduled)
+                      .order_by(DayRetake.date, TimeSlot.start_time, DayRetake.id)).all()
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = 'Пересдачи'
+    sheet.append(['Дата', 'Пара', 'Начало', 'Окончание', 'Дисциплина', 'Тип контроля',
+                  'Преподаватель', 'Аудитория', 'Группы с должниками', 'Плановое количество', 'Записано'])
+    for cell in sheet[1]:
+        cell.font = Font(bold=True)
+    labels = {'exam': 'ЭКЗ', 'credit': 'ЗАЧ', 'coursework': 'КУР'}
+    for item in calendar_items(db, rows):
+        values = [item.date, item.time_slot.para_number, item.time_slot.start_time, item.time_slot.end_time,
+                  item.discipline_name, labels[item.assessment_type], item.teacher_name, item.aud_number,
+                  ', '.join(group.name for group in item.groups), item.projected_count, item.registered_count]
+        sheet.append(values)
+        for cell, value in zip(sheet[sheet.max_row], values):
+            if isinstance(value, str):
+                cell.data_type = 's'
+        sheet.cell(sheet.max_row, 1).number_format = 'DD.MM.YYYY'
+        sheet.cell(sheet.max_row, 3).number_format = 'HH:MM'
+        sheet.cell(sheet.max_row, 4).number_format = 'HH:MM'
+    for column, width in zip('ABCDEFGHIJK', (14, 8, 12, 12, 30, 16, 30, 18, 30, 22, 14)):
+        sheet.column_dimensions[column].width = width
+    sheet.freeze_panes = 'A2'
+    sheet.auto_filter.ref = sheet.dimensions
+    output = BytesIO()
+    workbook.save(output)
+    return Response(content=output.getvalue(),
+                    media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    headers={'Content-Disposition': 'attachment; filename="retakes.xlsx"'})
 
 
 @router.get('/retakes/{retake_id}', response_model=AdminCalendarRetake)

@@ -1,4 +1,8 @@
 from datetime import date, datetime, time
+from io import BytesIO
+from xml.etree import ElementTree
+from zipfile import ZipFile
+from openpyxl import load_workbook
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -309,6 +313,60 @@ def test_admin_calendar_requires_admin(admin_client):
         assert admin_client.get(path).status_code == 401
         for user_id in (2, 3):
             assert admin_client.get(path, headers={'Authorization': 'Bearer ' + create_access_token(user_id)}).status_code == 403
+
+
+def test_admin_exports_all_scheduled_retakes_as_xlsx(admin_client):
+    db_gen = app.dependency_overrides[get_db]()
+    try:
+        db = next(db_gen)
+        db.get(Discipline, 1).name = '=2+2'
+        db.commit()
+    finally:
+        db_gen.close()
+    headers = {'Authorization': 'Bearer ' + create_access_token(1)}
+    response = admin_client.get('/api/v1/admin/retakes/export.xlsx?teacher_id=999', headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.headers['content-type'].startswith('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    assert 'attachment' in response.headers['content-disposition']
+    workbook = load_workbook(BytesIO(response.content), data_only=False)
+    sheet = workbook.active
+    assert sheet.max_row == 3
+    assert sheet['A2'].value.date() == date(2026, 12, 17)
+    assert sheet['E2'].value == '=2+2' and sheet['E2'].data_type == 's'
+    assert (sheet['J2'].value, sheet['K2'].value) == (10, 1)
+    with ZipFile(BytesIO(response.content)) as archive:
+        sheet = ElementTree.fromstring(archive.read('xl/worksheets/sheet1.xml'))
+    ns = {'x': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+    rows = sheet.findall('.//x:sheetData/x:row', ns)
+    assert len(rows) == 3
+    cells = rows[1].findall('x:c', ns)
+    values = [''.join(cell.itertext()) for cell in cells]
+    assert '=2+2' in values and 'Teacher' in values and 'G1' in values
+    assert all(cell.find('x:f', ns) is None for cell in cells)
+    assert any('No debts' in ''.join(cell.itertext()) for cell in rows[2].findall('x:c', ns))
+
+
+def test_export_requires_admin(admin_client):
+    path = '/api/v1/admin/retakes/export.xlsx'
+    assert admin_client.get(path).status_code == 401
+    for user_id in (2, 3):
+        assert admin_client.get(path, headers={'Authorization': 'Bearer ' + create_access_token(user_id)}).status_code == 403
+
+
+def test_export_with_no_scheduled_retakes_contains_headers(admin_client):
+    db_gen = app.dependency_overrides[get_db]()
+    try:
+        db = next(db_gen)
+        for retake in db.query(DayRetake).all():
+            retake.status = 'cancelled'
+        db.commit()
+    finally:
+        db_gen.close()
+    headers = {'Authorization': 'Bearer ' + create_access_token(1)}
+    response = admin_client.get('/api/v1/admin/retakes/export.xlsx', headers=headers)
+    assert response.status_code == 200
+    sheet = load_workbook(BytesIO(response.content)).active
+    assert sheet.max_row == 1 and sheet['A1'].value == 'Дата'
 
 
 def test_retake_notifications_are_private_and_keep_change_history(admin_client, monkeypatch):
