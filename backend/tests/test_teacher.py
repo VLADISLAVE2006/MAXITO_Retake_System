@@ -92,3 +92,31 @@ def test_lesson_conflict(client,kind,expected):
         db.add(ScheduleLesson(group_id=1,discipline_id=1,teacher_id=1,time_slot_id=1,date=date(2026,12,17),aud_number='A',lesson_type=kind))
         db.commit()
     assert client.post('/api/v1/teacher/retakes',json=dict(discipline_id=1,date='2026-12-17',time_slot_id=1,aud_number='A',projected_count=10)).status_code == expected
+
+
+@pytest.mark.parametrize(('moving_type', 'other_types', 'other_status', 'expected'), [
+    ('exam', ['credit'], 'active', 409),
+    ('credit', ['exam'], 'active', 409),
+    ('credit', ['credit'], 'active', 200),
+    ('credit', ['credit', 'credit'], 'active', 409),
+    ('exam', ['credit'], 'cancelled', 200),
+])
+def test_move_checks_student_daily_limit(client, moving_type, other_types, other_status, expected):
+    from app.models import StudentGroup, Student, StudentDebt, Semester, DayRetake, Registration
+    with next_db() as db:
+        db.get(Discipline, 1).assessment_type = moving_type
+        db.add_all([Role(id=2, code='student', name='Student'), User(id=2, role_id=1, full_name='Other teacher', email='t2@test.invalid'), Teacher(id=2, user_id=2), User(id=3, role_id=2, full_name='Student', email='s@test.invalid'),
+                    StudentGroup(id=1, name='G'), Student(id=1, user_id=3, group_id=1),
+                    Semester(id=1, academic_year='2026/2027', course=1, semester=1),
+                    StudentDebt(id=1, student_id=1, discipline_id=1, semester_id=1, current_points=12, deadline=date(2026, 12, 31)),
+                    DayRetake(id=1, discipline_id=1, responsible_teacher_id=1, created_by=1, time_slot_id=1, date=date(2026, 12, 17), aud_number='A', projected_count=10, status='scheduled'),
+                    Registration(id=1, student_debt_id=1, day_retake_id=1, status='active')])
+        for i, kind in enumerate(other_types, 10):
+            db.add_all([Discipline(id=i, name=f'D{i}', assessment_type=kind),
+                        StudentDebt(id=i, student_id=1, discipline_id=i, semester_id=1, current_points=12, deadline=date(2026, 12, 31)),
+                        DayRetake(id=i, discipline_id=i, responsible_teacher_id=2, created_by=2, time_slot_id=1, date=date(2026, 12, 19), aud_number='A', projected_count=10, status='scheduled'),
+                        Registration(id=i, student_debt_id=i, day_retake_id=i, status=other_status)])
+        db.commit()
+    response = client.patch('/api/v1/teacher/retakes/1', json={'date': '2026-12-19'})
+    assert response.status_code == expected, response.text
+    assert client.get('/api/v1/teacher/retakes/1').json()['date'] == ('2026-12-17' if expected == 409 else '2026-12-19')
