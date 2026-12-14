@@ -9,7 +9,7 @@ from app.main import app
 from app.core.database import Base, get_db
 from app.api.dependencies import require_teacher
 from app.api.v1 import teacher as api
-from app.models import User, Role, Teacher, Discipline, ControlledDiscipline, TimeSlot
+from app.models import User, Role, Teacher, Discipline, ControlledDiscipline, TimeSlot, SchedulePeriod
 
 @pytest.fixture
 def client(monkeypatch):
@@ -19,7 +19,8 @@ def client(monkeypatch):
         db.add_all([Role(id=1, code='teacher', name='Teacher'), User(id=1, role_id=1, full_name='Teacher', email='t@test.invalid'),
                     Teacher(id=1,user_id=1), Discipline(id=1,name='Math',assessment_type='exam'),
                     Discipline(id=2,name='Other',assessment_type='credit'), ControlledDiscipline(teacher_id=1,discipline_id=1),
-                    TimeSlot(id=1,para_number=1,start_time=time(9),end_time=time(10,30))])
+                    TimeSlot(id=1,para_number=1,start_time=time(9),end_time=time(10,30)),
+                    SchedulePeriod(id=1, start_date=date(2026, 12, 1), end_date=date(2026, 12, 31))])
         db.commit()
     def override_db():
         with Session(engine) as db:

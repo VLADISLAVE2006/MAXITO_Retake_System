@@ -10,9 +10,9 @@ from sqlalchemy.pool import StaticPool
 from app.main import app
 from app.core.database import Base, get_db
 from app.core.security import create_access_token
-from app.api.v1 import admin
+from app.api.v1 import admin, teacher
 from app.models import (Role, User, Teacher, Student, StudentGroup, Discipline,
-                        ControlledDiscipline, StudentDebt, Semester, DayRetake, TimeSlot, Registration)
+                        ControlledDiscipline, StudentDebt, Semester, DayRetake, TimeSlot, Registration, ScheduleLesson)
 
 
 @pytest.fixture
@@ -88,6 +88,64 @@ def test_admin_dashboard_requires_admin(admin_client):
         assert admin_client.get('/api/v1/admin/disciplines', headers=headers).status_code == 403
 
 
+def test_admin_can_set_and_change_schedule_period(admin_client):
+    path = '/api/v1/admin/schedule-period'
+    headers = {'Authorization': 'Bearer ' + create_access_token(1)}
+    assert admin_client.get(path, headers=headers).json() == {'start_date': None, 'end_date': None}
+    period = {'start_date': '2026-12-13', 'end_date': '2026-12-20'}
+    response = admin_client.put(path, headers=headers, json=period)
+    assert response.status_code == 200, response.text
+    assert response.json() == period
+    updated = {'start_date': '2026-12-14', 'end_date': '2026-12-25'}
+    assert admin_client.put(path, headers=headers, json=updated).json() == updated
+    assert admin_client.get(path, headers=headers).json() == updated
+    assert admin_client.put(path, headers=headers, json={'start_date': '2026-12-26', 'end_date': '2026-12-25'}).status_code == 422
+    assert admin_client.get(path, headers=headers).json() == updated
+
+
+def test_schedule_period_admin_access(admin_client):
+    path = '/api/v1/admin/schedule-period'
+    period = {'start_date': '2026-12-13', 'end_date': '2026-12-20'}
+    assert admin_client.get(path).status_code == 401
+    for user_id in (2, 3):
+        headers = {'Authorization': 'Bearer ' + create_access_token(user_id)}
+        assert admin_client.get(path, headers=headers).status_code == 403
+        assert admin_client.put(path, headers=headers, json=period).status_code == 403
+
+
+def test_teacher_creation_requires_active_period_but_edits_remain_available(admin_client, monkeypatch):
+    admin_headers = {'Authorization': 'Bearer ' + create_access_token(1)}
+    teacher_headers = {'Authorization': 'Bearer ' + create_access_token(3)}
+    now = datetime(2026, 12, 13, 12, tzinfo=ZoneInfo('Europe/Moscow'))
+    monkeypatch.setattr(teacher, 'now_moscow', lambda: now)
+    period_path = '/api/v1/admin/schedule-period'
+    teacher_period = '/api/v1/teacher/schedule-period'
+    retakes = '/api/v1/teacher/retakes'
+    data = {'discipline_id': 1, 'date': '2026-12-20', 'time_slot_id': 1,
+            'aud_number': 'A', 'projected_count': 10}
+    assert admin_client.get(teacher_period, headers=teacher_headers).json() == {'start_date': None, 'end_date': None}
+    assert admin_client.post(retakes, headers=teacher_headers, json=data).status_code == 409
+    period = {'start_date': '2026-12-14', 'end_date': '2026-12-15'}
+    assert admin_client.put(period_path, headers=admin_headers, json=period).status_code == 200
+    assert admin_client.get(teacher_period, headers=teacher_headers).json() == period
+    assert admin_client.post(retakes, headers=teacher_headers, json=data).status_code == 409
+    now = datetime(2026, 12, 14, 0, 0, tzinfo=ZoneInfo('Europe/Moscow'))
+    first_day = admin_client.post(retakes, headers=teacher_headers, json={**data, 'date': '2026-12-22'})
+    assert first_day.status_code == 201, first_day.text
+    now = datetime(2026, 12, 15, 23, 59, tzinfo=ZoneInfo('Europe/Moscow'))
+    response = admin_client.post(retakes, headers=teacher_headers, json=data)
+    assert response.status_code == 201, response.text
+    url = retakes + '/' + str(response.json()['id'])
+    now = datetime(2026, 12, 16, 0, 0, tzinfo=ZoneInfo('Europe/Moscow'))
+    assert admin_client.post(retakes, headers=teacher_headers, json={**data, 'date': '2026-12-21'}).status_code == 409
+    assert admin_client.patch(url, headers=teacher_headers, json={'aud_number': 'B'}).status_code == 200
+    assert admin_client.delete(url, headers=teacher_headers).status_code == 204
+    assert admin_client.put(period_path, headers=admin_headers,
+                            json={'start_date': '2026-12-14', 'end_date': '2026-12-17'}).status_code == 200
+    assert admin_client.post(retakes, headers=teacher_headers, json={**data, 'date': '2026-12-21'}).status_code == 201
+    assert admin_client.get(teacher_period, headers={'Authorization': 'Bearer ' + create_access_token(2)}).status_code == 403
+
+
 def test_admin_discipline_detail_returns_debts_and_retakes(admin_client):
     headers = {'Authorization': 'Bearer ' + create_access_token(1)}
     response = admin_client.get('/api/v1/admin/disciplines/1', headers=headers)
@@ -117,3 +175,87 @@ def test_admin_discipline_detail_handles_empty_missing_and_access(admin_client):
     assert admin_client.get(path + '1').status_code == 401
     for user_id in (2, 3):
         assert admin_client.get(path + '1', headers={'Authorization': 'Bearer ' + create_access_token(user_id)}).status_code == 403
+
+
+def test_admin_manages_retake_with_selected_teacher(admin_client, monkeypatch):
+    monkeypatch.setattr(teacher, 'now_moscow', lambda: datetime(2026, 12, 13, 12, tzinfo=ZoneInfo('Europe/Moscow')))
+    headers = {'Authorization': 'Bearer ' + create_access_token(1)}
+    assert [t['id'] for t in admin_client.get('/api/v1/admin/disciplines/1/teachers', headers=headers).json()] == [1, 2]
+    data = {'discipline_id': 1, 'responsible_teacher_id': 2, 'date': '2026-12-20',
+            'time_slot_id': 1, 'aud_number': 'A', 'projected_count': 10}
+    response = admin_client.post('/api/v1/admin/retakes', headers=headers, json=data)
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert (body['responsible_teacher_id'], body['teacher_name'], body['created_by']) == (2, 'Teacher 2', 1)
+    url = '/api/v1/admin/retakes/' + str(body['id'])
+    response = admin_client.patch(url, headers=headers, json={'responsible_teacher_id': 1, 'aud_number': 'B'})
+    assert response.status_code == 200, response.text
+    assert (response.json()['responsible_teacher_id'], response.json()['aud_number']) == (1, 'B')
+    assert admin_client.delete(url, headers=headers).status_code == 204
+    assert admin_client.delete(url, headers=headers).status_code == 409
+
+
+def test_admin_retake_validations_and_permissions(admin_client, monkeypatch):
+    monkeypatch.setattr(teacher, 'now_moscow', lambda: datetime(2026, 12, 13, 12, tzinfo=ZoneInfo('Europe/Moscow')))
+    headers = {'Authorization': 'Bearer ' + create_access_token(1)}
+    path = '/api/v1/admin/retakes'
+    data = {'discipline_id': 1, 'responsible_teacher_id': 1, 'date': '2026-12-17',
+            'time_slot_id': 1, 'aud_number': 'A', 'projected_count': 10}
+    assert admin_client.post(path, headers=headers, json=data).status_code == 409
+    assert admin_client.post(path, headers=headers, json={**data, 'discipline_id': 2}).status_code in (404, 422)
+    assert admin_client.post(path, headers=headers, json={**data, 'responsible_teacher_id': 999}).status_code in (404, 422)
+    assert admin_client.patch(path + '/999', headers=headers, json={'aud_number': 'B'}).status_code == 404
+    assert admin_client.delete(path + '/1', headers=headers).status_code == 204
+    db_gen = app.dependency_overrides[get_db]()
+    try:
+        db = next(db_gen)
+        assert db.get(Registration, 1).status.value == 'cancelled'
+    finally:
+        db_gen.close()
+    assert admin_client.post(path, json=data).status_code == 401
+    for user_id in (2, 3):
+        unauthorized = {'Authorization': 'Bearer ' + create_access_token(user_id)}
+        assert admin_client.post(path, headers=unauthorized, json=data).status_code == 403
+        assert admin_client.patch(path + '/1', headers=unauthorized, json={'aud_number': 'B'}).status_code == 403
+        assert admin_client.delete(path + '/1', headers=unauthorized).status_code == 403
+
+
+def test_admin_move_respects_registered_student_daily_limit(admin_client, monkeypatch):
+    monkeypatch.setattr(teacher, 'now_moscow', lambda: datetime(2026, 12, 13, 12, tzinfo=ZoneInfo('Europe/Moscow')))
+    db_gen = app.dependency_overrides[get_db]()
+    try:
+        db = next(db_gen)
+        db.get(DayRetake, 2).status = 'scheduled'
+        db.add(Registration(id=3, student_debt_id=3, day_retake_id=2, status='active'))
+        db.commit()
+    finally:
+        db_gen.close()
+    headers = {'Authorization': 'Bearer ' + create_access_token(1)}
+    response = admin_client.patch('/api/v1/admin/retakes/1', headers=headers, json={'date': '2026-12-18'})
+    assert response.status_code == 409
+    body = admin_client.get('/api/v1/admin/disciplines/1', headers=headers).json()
+    assert body['retakes'][0]['date'] == '2026-12-17'
+
+
+def test_admin_move_preserves_registration_and_checks_lecture(admin_client, monkeypatch):
+    monkeypatch.setattr(teacher, 'now_moscow', lambda: datetime(2026, 12, 13, 12, tzinfo=ZoneInfo('Europe/Moscow')))
+    db_gen = app.dependency_overrides[get_db]()
+    try:
+        db = next(db_gen)
+        db.add(ScheduleLesson(group_id=1, discipline_id=1, teacher_id=1, time_slot_id=1,
+                              date=date(2026, 12, 21), aud_number='A', lesson_type='lecture'))
+        db.commit()
+    finally:
+        db_gen.close()
+    headers = {'Authorization': 'Bearer ' + create_access_token(1)}
+    url = '/api/v1/admin/retakes/1'
+    assert admin_client.patch(url, headers=headers, json={'date': '2026-12-21'}).status_code == 409
+    response = admin_client.patch(url, headers=headers, json={'date': '2026-12-20'})
+    assert response.status_code == 200, response.text
+    assert response.json()['registered_count'] == 1
+    db_gen = app.dependency_overrides[get_db]()
+    try:
+        db = next(db_gen)
+        assert db.get(Registration, 1).status.value == 'active'
+    finally:
+        db_gen.close()

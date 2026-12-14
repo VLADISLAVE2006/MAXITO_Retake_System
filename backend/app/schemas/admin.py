@@ -1,10 +1,11 @@
 from typing import Literal
 from datetime import date
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.models.enums import AssessmentType, RetakeStatus
 from app.schemas.time_slot import TimeSlotRead
+from app.schemas.teacher import RetakeCreate
 
 
 class AdminDisciplineCard(BaseModel):
@@ -50,6 +51,16 @@ class AdminRetake(BaseModel):
     projected_count: int
     registered_count: int
     status: RetakeStatus
+
+
+class AdminRetakeCreate(RetakeCreate):
+    responsible_teacher_id: int = Field(gt=0)
+
+
+class AdminRetakeResult(AdminRetake):
+    model_config = {'from_attributes': True}
+    discipline_id: int
+    created_by: int
 
 
 class AdminDisciplineDetail(BaseModel):

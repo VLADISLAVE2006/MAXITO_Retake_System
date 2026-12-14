@@ -7,7 +7,7 @@ from app.models import Registration
 
 
 def test_metadata():
-    assert len(Base.metadata.tables) == 13
+    assert len(Base.metadata.tables) == 14
 
 
 def test_active_index():

@@ -8,10 +8,11 @@ from sqlalchemy.orm import aliased
 from app.api.dependencies import require_teacher
 from app.core.database import get_db
 from app.models import (Teacher, User, ControlledDiscipline, Discipline, StudentDebt, Student,
-                        StudentGroup, Semester, Registration, DayRetake, TimeSlot, ScheduleLesson)
+                        StudentGroup, Semester, Registration, DayRetake, TimeSlot, ScheduleLesson, SchedulePeriod)
 from app.models.enums import AssessmentType, RegistrationStatus, RetakeStatus, LessonType
 from app.schemas.teacher import (TeacherProfile, DisciplineRead, DebtorRead, DisciplineStatistics,
                                  RetakeCreate, RetakeUpdate, TeacherRetakeRead, ParticipantRead, ReplacementTeacher)
+from app.schemas.schedule_period import SchedulePeriodRead
 
 router = APIRouter(prefix='/teacher', tags=['teacher'])
 
@@ -37,6 +38,12 @@ def upcoming(now):
 @router.get('/profile', response_model=TeacherProfile)
 def profile(teacher: Teacher = Depends(teacher_profile), user: User = Depends(require_teacher)):
     return TeacherProfile(id=teacher.id, user_id=user.id, full_name=user.full_name, email=user.email)
+
+
+@router.get('/schedule-period', response_model=SchedulePeriodRead)
+def schedule_period(teacher: Teacher = Depends(teacher_profile), db: Session = Depends(get_db)):
+    period = db.get(SchedulePeriod, 1)
+    return period if period else SchedulePeriodRead(start_date=None, end_date=None)
 
 @router.get('/disciplines', response_model=list[DisciplineRead])
 def disciplines(teacher: Teacher = Depends(teacher_profile), db: Session = Depends(get_db)):
@@ -143,7 +150,8 @@ def editable(db, teacher, retake_id, *, replacement_only=False, target_id=None):
     # Lock teacher rows in consistent order before locking the retake.
     ids = sorted({teacher.id, target_id or teacher.id})
     db.execute(select(Teacher.id).where(Teacher.id.in_(ids)).order_by(Teacher.id).with_for_update()).all()
-    r = db.scalar(select(DayRetake).where(DayRetake.id == retake_id, DayRetake.discipline_id.in_(controlled(teacher))).with_for_update())
+    r = db.scalar(select(DayRetake).where(DayRetake.id == retake_id, DayRetake.discipline_id.in_(controlled(teacher)))
+                  .with_for_update().execution_options(populate_existing=True))
     if r is None:
         raise HTTPException(404, 'Retake not found')
     if r.responsible_teacher_id != teacher.id:
@@ -193,10 +201,18 @@ def validate_student_daily_limits(db, retake, new_date):
 
 @router.post('/retakes', response_model=TeacherRetakeRead, status_code=201)
 def create_retake(data: RetakeCreate, teacher: Teacher = Depends(teacher_profile), db: Session = Depends(get_db)):
+    period = db.scalar(select(SchedulePeriod).where(SchedulePeriod.id == 1).with_for_update())
+    today = now_moscow().date()
+    if period is None or period.start_date is None or not period.start_date <= today <= period.end_date:
+        raise HTTPException(409, 'Schedule formation period is not active')
+    return create_retake_for_teacher(db, data, teacher, teacher.user_id)
+
+
+def create_retake_for_teacher(db, data, teacher, created_by):
     lock_teacher(db, teacher)
     check_discipline(db, teacher, data.discipline_id)
     validate_slot(db, teacher, data.date, data.time_slot_id)
-    r = DayRetake(**data.model_dump(), responsible_teacher_id=teacher.id, created_by=teacher.user_id, status=RetakeStatus.scheduled)
+    r = DayRetake(**data.model_dump(), responsible_teacher_id=teacher.id, created_by=created_by, status=RetakeStatus.scheduled)
     db.add(r)
     db.flush()
     result = detail(db, teacher, r.id)

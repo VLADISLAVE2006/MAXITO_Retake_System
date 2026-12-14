@@ -5,14 +5,72 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import require_admin
+from app.api.v1 import teacher as teacher_api
 from app.api.v1.teacher import now_moscow, upcoming
 from app.core.database import get_db
-from app.models import DayRetake, Discipline, Registration, Student, StudentDebt, StudentGroup, Teacher, TimeSlot, User
+from app.models import ControlledDiscipline, DayRetake, Discipline, Registration, SchedulePeriod, Student, StudentDebt, StudentGroup, Teacher, TimeSlot, User
 from app.models.enums import RegistrationStatus, RetakeStatus
 from app.schemas.admin import (AdminDashboard, AdminDebt, AdminDisciplineCard,
-                               AdminDisciplineDetail, AdminRetake, AdminStatistics)
+                               AdminDisciplineDetail, AdminRetake, AdminRetakeCreate, AdminRetakeResult, AdminStatistics)
+from app.schemas.schedule_period import SchedulePeriodRead, SchedulePeriodUpdate
+from app.schemas.teacher import ReplacementTeacher, RetakeCreate, RetakeUpdate
 
 router = APIRouter(prefix='/admin', tags=['admin'], dependencies=[Depends(require_admin)])
+
+
+@router.get('/disciplines/{discipline_id}/teachers', response_model=list[ReplacementTeacher])
+def discipline_teachers(discipline_id: int, db: Session = Depends(get_db)):
+    if db.get(Discipline, discipline_id) is None:
+        raise HTTPException(404, 'Discipline not found')
+    rows = db.execute(select(Teacher.id, User.full_name).join(User, User.id == Teacher.user_id)
+                      .join(ControlledDiscipline, ControlledDiscipline.teacher_id == Teacher.id)
+                      .where(ControlledDiscipline.discipline_id == discipline_id)
+                      .order_by(User.full_name, Teacher.id))
+    return [ReplacementTeacher(id=ident, full_name=name) for ident, name in rows]
+
+
+def responsible_teacher(db, retake_id):
+    retake = db.get(DayRetake, retake_id)
+    if retake is None:
+        raise HTTPException(404, 'Retake not found')
+    return db.get(Teacher, retake.responsible_teacher_id)
+
+
+@router.post('/retakes', response_model=AdminRetakeResult, status_code=201)
+def create_retake(data: AdminRetakeCreate, user: User = Depends(require_admin), db: Session = Depends(get_db)):
+    teacher = db.get(Teacher, data.responsible_teacher_id)
+    if teacher is None:
+        raise HTTPException(404, 'Teacher not found')
+    fields = data.model_dump(exclude={'responsible_teacher_id'})
+    return teacher_api.create_retake_for_teacher(db, RetakeCreate(**fields), teacher, user.id)
+
+
+@router.patch('/retakes/{retake_id}', response_model=AdminRetakeResult)
+def edit_retake(retake_id: int, data: RetakeUpdate, db: Session = Depends(get_db)):
+    return teacher_api.edit_retake(retake_id, data, responsible_teacher(db, retake_id), db)
+
+
+@router.delete('/retakes/{retake_id}', status_code=204)
+def cancel_retake(retake_id: int, db: Session = Depends(get_db)):
+    return teacher_api.cancel_retake(retake_id, responsible_teacher(db, retake_id), db)
+
+
+@router.get('/schedule-period', response_model=SchedulePeriodRead)
+def get_schedule_period(db: Session = Depends(get_db)):
+    period = db.get(SchedulePeriod, 1)
+    return period if period else SchedulePeriodRead(start_date=None, end_date=None)
+
+
+@router.put('/schedule-period', response_model=SchedulePeriodRead)
+def set_schedule_period(data: SchedulePeriodUpdate, db: Session = Depends(get_db)):
+    period = db.scalar(select(SchedulePeriod).where(SchedulePeriod.id == 1).with_for_update())
+    if period is None:
+        period = SchedulePeriod(id=1)
+        db.add(period)
+    period.start_date = data.start_date
+    period.end_date = data.end_date
+    db.commit()
+    return period
 
 
 @router.get('/disciplines', response_model=AdminDashboard)

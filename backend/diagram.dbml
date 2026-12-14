@@ -39,6 +39,13 @@ Table roles {
   name varchar(100) [not null]
 }
 
+Table schedule_period {
+  id integer [pk, not null]
+  start_date date
+  end_date date
+  Note: 'Одна запись: id = 1; даты обе пустые или start_date <= end_date'
+}
+
 Table semesters {
   id integer [pk, increment, not null]
   academic_year varchar(9) [not null]

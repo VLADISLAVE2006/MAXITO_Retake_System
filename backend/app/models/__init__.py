@@ -11,3 +11,4 @@ from app.models.schedule import TimeSlot
 from app.models.schedule import ScheduleLesson
 from app.models.retake import DayRetake
 from app.models.registration import Registration
+from app.models.schedule_period import SchedulePeriod
