@@ -1,13 +1,15 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.api.v1 import student as api
+from app.api.v1 import registrations as registration_api
 from app.core.database import get_db
 from app.models import Student, StudentDebt, Registration, DayRetake, TimeSlot, Discipline, ScheduleLesson
 from app.models.enums import AssessmentType, RegistrationStatus, RetakeStatus
 from app.services.optimizer import Option, optimize, compatible
 from app.services.retake_rules import RetakeSlot
-from app.schemas.recommendation import RecommendationRead
+from app.schemas.recommendation import ApplyRecommendations, AppliedRecommendations, RecommendationRead
 
 router = APIRouter(prefix='/student', tags=['student'])
 WEIGHTS = {'practice':1,'lecture':3,'laboratory':5}
@@ -73,3 +75,74 @@ def recommendations(debt_ids: list[int] = Query(..., min_length=1, max_length=50
     return {'items':[{'student_debt_id':o.debt,'action':'keep' if active.get(o.debt)==o.retake else 'transfer' if o.debt in active else 'create',
                       'retake':api.retake_read(by_id[o.retake],now)} for o in chosen],
             'unassigned_debt_ids':sorted(selected-{o.debt for o in chosen}), 'total_weight':key[1], 'timed_out':timed_out}
+
+
+@router.post('/recommendations/apply', response_model=AppliedRecommendations)
+def apply_recommendations(data: ApplyRecommendations, student: Student = Depends(api.student_profile),
+                          db: Session = Depends(get_db)):
+    registration_api.lock_student(db, student)
+    debt_ids = {item.student_debt_id for item in data.items}
+    debts = {debt.id: debt for debt in db.scalars(
+        select(StudentDebt).where(StudentDebt.student_id == student.id, StudentDebt.id.in_(debt_ids))
+        .order_by(StudentDebt.id).with_for_update()).all()}
+    if len(debts) != len(debt_ids):
+        raise HTTPException(404, 'Debt not found')
+
+    existing = db.scalars(select(Registration).join(StudentDebt, StudentDebt.id == Registration.student_debt_id)
+                          .where(StudentDebt.student_id == student.id,
+                                 Registration.status.in_([RegistrationStatus.active, RegistrationStatus.archived]))).all()
+    retake_ids = {item.day_retake_id for item in data.items} | {reg.day_retake_id for reg in existing}
+    retakes = registration_api.lock_retakes(db, retake_ids)
+    for reg in existing:
+        db.refresh(reg)
+    now = api.moscow_now()
+    active_by_debt = {reg.student_debt_id: reg for reg in existing if reg.status == RegistrationStatus.active}
+    replacements = {}
+    scheduled = []
+    for item in data.items:
+        debt = debts[item.student_debt_id]
+        target = retakes.get(item.day_retake_id)
+        registration_api.validate_target(db, debt, target, now)
+        old = active_by_debt.get(debt.id)
+        old_status = registration_api.effective_status(db, old, retakes[old.day_retake_id], now) if old else None
+        active_id = old.id if old_status == RegistrationStatus.active else None
+        if active_id != item.expected_registration_id:
+            raise HTTPException(409, 'Registration changed; refresh recommendations')
+        replacements[debt.id] = (old, old_status, target)
+        scheduled.append(RetakeSlot(target.date, target.time_slot_id,
+                                    db.get(Discipline, debt.discipline_id).assessment_type != AssessmentType.credit))
+
+    days = {slot.day for slot in scheduled}
+    fixed = []
+    for reg in existing:
+        retake = retakes[reg.day_retake_id]
+        old = replacements.get(reg.student_debt_id)
+        if old and old[0] is reg and old[1] == RegistrationStatus.active:
+            continue
+        if reg.status in (RegistrationStatus.active, RegistrationStatus.archived) and retake.status == RetakeStatus.scheduled and retake.date in days:
+            kind = db.get(Discipline, retake.discipline_id).assessment_type
+            fixed.append(RetakeSlot(retake.date, retake.time_slot_id, kind != AssessmentType.credit))
+    for i, option in enumerate(scheduled):
+        if not compatible(option, fixed + scheduled[:i]):
+            raise HTTPException(409, 'Retake schedule conflict')
+
+    result = []
+    for item in data.items:
+        old, old_status, target = replacements[item.student_debt_id]
+        if old and old_status == RegistrationStatus.active and old.day_retake_id == target.id:
+            result.append(old)
+            continue
+        if old:
+            old.status = RegistrationStatus.cancelled if old_status == RegistrationStatus.active else old_status
+        result.append(Registration(student_debt_id=item.student_debt_id, day_retake_id=target.id,
+                                   status=RegistrationStatus.active))
+    try:
+        db.flush()
+        db.add_all([reg for reg in result if reg.id is None])
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, 'Registration conflict') from exc
+    output = [registration_api.read(db, student, reg, now) for reg in result]
+    registration_api.commit(db)
+    return {'registrations': output}

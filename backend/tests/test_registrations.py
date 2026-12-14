@@ -182,3 +182,57 @@ def test_transfer_daily_conflict(client):
     assert client.patch(P+'/1', json={'day_retake_id':4}).status_code == 409
     assert any(r['id']==1 and r['status']=='active' for r in client.get(P).json())
     assert client.patch(P+'/1', json={'day_retake_id':5}).status_code == 200
+
+
+def test_admission_threshold_and_deadline_match_recommendations(client):
+    from datetime import date
+    from app.main import app
+    from app.core.database import get_db
+    from app.models import DayRetake, Registration, StudentDebt
+    gen = app.dependency_overrides[get_db]()
+    try:
+        db = next(gen)
+        db.get(Registration, 1).status = 'cancelled'
+        debt = db.get(StudentDebt, 1)
+        debt.current_points = 9
+        debt.deadline = date(2026, 12, 17)
+        db.add(DayRetake(id=3, discipline_id=1, responsible_teacher_id=1, created_by=2,
+                         time_slot_id=1, date=date(2026, 12, 18), aud_number='B',
+                         projected_count=1, status='scheduled'))
+        db.commit()
+    finally:
+        gen.close()
+    recommendations = '/api/v1/student/recommendations?debt_ids=1'
+    assert client.get(recommendations).status_code == 409
+    assert client.post(P, json={'student_debt_id': 1, 'day_retake_id': 1}).status_code == 409
+    gen = app.dependency_overrides[get_db]()
+    try:
+        db = next(gen)
+        db.get(StudentDebt, 1).current_points = 10
+        db.commit()
+    finally:
+        gen.close()
+    result = client.get(recommendations)
+    assert result.status_code == 200, result.text
+    assert [item['retake']['id'] for item in result.json()['items']] == [1]
+    assert client.post(P, json={'student_debt_id': 1, 'day_retake_id': 3}).status_code == 409
+    assert client.post(P, json={'student_debt_id': 1, 'day_retake_id': 1}).status_code == 201
+
+
+def test_registration_over_planned_capacity_is_allowed_with_warning(client):
+    from app.api.dependencies import require_student
+    from app.main import app
+    from app.core.database import get_db
+    from app.models import StudentDebt, User
+    gen = app.dependency_overrides[get_db]()
+    try:
+        db = next(gen)
+        db.get(StudentDebt, 2).current_points = 10
+        db.commit()
+    finally:
+        gen.close()
+    app.dependency_overrides[require_student] = lambda: User(id=3, role_id=1, full_name='Other', email='o@test.invalid')
+    response = client.post(P, json={'student_debt_id': 2, 'day_retake_id': 1})
+    assert response.status_code == 201, response.text
+    assert response.json()['retake']['registered_count'] == 2
+    assert response.json()['retake']['load_warning'] is True
