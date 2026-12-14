@@ -1,6 +1,7 @@
 from typing import Literal
+from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -10,7 +11,7 @@ from app.api.v1.teacher import now_moscow, upcoming
 from app.core.database import get_db
 from app.models import ControlledDiscipline, DayRetake, Discipline, Registration, SchedulePeriod, Student, StudentDebt, StudentGroup, Teacher, TimeSlot, User
 from app.models.enums import RegistrationStatus, RetakeStatus
-from app.schemas.admin import (AdminDashboard, AdminDebt, AdminDisciplineCard,
+from app.schemas.admin import (AdminCalendarRetake, AdminDashboard, AdminDebt, AdminDisciplineCard, AdminGroup,
                                AdminDisciplineDetail, AdminRetake, AdminRetakeCreate, AdminRetakeResult, AdminStatistics)
 from app.schemas.schedule_period import SchedulePeriodRead, SchedulePeriodUpdate
 from app.schemas.teacher import ReplacementTeacher, RetakeCreate, RetakeUpdate
@@ -34,6 +35,72 @@ def responsible_teacher(db, retake_id):
     if retake is None:
         raise HTTPException(404, 'Retake not found')
     return db.get(Teacher, retake.responsible_teacher_id)
+
+
+def calendar_query():
+    counts = (select(Registration.day_retake_id, func.count(Registration.id).label('count'))
+              .where(Registration.status == RegistrationStatus.active)
+              .group_by(Registration.day_retake_id).subquery())
+    return (select(DayRetake, Discipline, User.full_name, TimeSlot, func.coalesce(counts.c.count, 0))
+            .join(Discipline, Discipline.id == DayRetake.discipline_id)
+            .join(Teacher, Teacher.id == DayRetake.responsible_teacher_id)
+            .join(User, User.id == Teacher.user_id)
+            .join(TimeSlot, TimeSlot.id == DayRetake.time_slot_id)
+            .outerjoin(counts, counts.c.day_retake_id == DayRetake.id))
+
+
+def calendar_items(db, rows):
+    discipline_ids = {row[0].discipline_id for row in rows}
+    groups = {}
+    if discipline_ids:
+        group_rows = db.execute(
+            select(StudentDebt.discipline_id, StudentGroup.id, StudentGroup.name)
+            .join(Student, Student.id == StudentDebt.student_id)
+            .join(StudentGroup, StudentGroup.id == Student.group_id)
+            .where(StudentDebt.discipline_id.in_(discipline_ids))
+            .distinct().order_by(StudentGroup.name, StudentGroup.id)
+        )
+        for discipline_id, group_id, name in group_rows:
+            groups.setdefault(discipline_id, []).append(AdminGroup(id=group_id, name=name))
+    return [AdminCalendarRetake(id=r.id, discipline_id=discipline.id, discipline_name=discipline.name,
+                                assessment_type=discipline.assessment_type, responsible_teacher_id=r.responsible_teacher_id,
+                                teacher_name=name, created_by=r.created_by, date=r.date, time_slot=slot,
+                                aud_number=r.aud_number, projected_count=r.projected_count, registered_count=count,
+                                status=r.status, groups=groups.get(discipline.id, []))
+            for r, discipline, name, slot, count in rows]
+
+
+@router.get('/retakes', response_model=list[AdminCalendarRetake])
+def calendar(discipline_id: int | None = Query(default=None, gt=0),
+             teacher_id: int | None = Query(default=None, gt=0),
+             group_id: int | None = Query(default=None, gt=0),
+             date_from: date | None = None, date_to: date | None = None,
+             db: Session = Depends(get_db)):
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(422, 'Start date must not be after end date')
+    stmt = calendar_query().where(DayRetake.status == RetakeStatus.scheduled)
+    if discipline_id is not None:
+        stmt = stmt.where(DayRetake.discipline_id == discipline_id)
+    if teacher_id is not None:
+        stmt = stmt.where(DayRetake.responsible_teacher_id == teacher_id)
+    if group_id is not None:
+        group_disciplines = (select(StudentDebt.discipline_id).join(Student, Student.id == StudentDebt.student_id)
+                             .where(Student.group_id == group_id))
+        stmt = stmt.where(DayRetake.discipline_id.in_(group_disciplines))
+    if date_from is not None:
+        stmt = stmt.where(DayRetake.date >= date_from)
+    if date_to is not None:
+        stmt = stmt.where(DayRetake.date <= date_to)
+    rows = db.execute(stmt.order_by(DayRetake.date, TimeSlot.start_time, DayRetake.id)).all()
+    return calendar_items(db, rows)
+
+
+@router.get('/retakes/{retake_id}', response_model=AdminCalendarRetake)
+def calendar_retake_detail(retake_id: int, db: Session = Depends(get_db)):
+    row = db.execute(calendar_query().where(DayRetake.id == retake_id)).one_or_none()
+    if row is None:
+        raise HTTPException(404, 'Retake not found')
+    return calendar_items(db, [row])[0]
 
 
 @router.post('/retakes', response_model=AdminRetakeResult, status_code=201)

@@ -63,6 +63,17 @@ class AdminRetakeResult(AdminRetake):
     created_by: int
 
 
+class AdminGroup(BaseModel):
+    id: int
+    name: str
+
+
+class AdminCalendarRetake(AdminRetakeResult):
+    discipline_name: str
+    assessment_type: AssessmentType
+    groups: list[AdminGroup]
+
+
 class AdminDisciplineDetail(BaseModel):
     id: int
     name: str

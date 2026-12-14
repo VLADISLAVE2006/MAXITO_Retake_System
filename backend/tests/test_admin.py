@@ -259,3 +259,53 @@ def test_admin_move_preserves_registration_and_checks_lecture(admin_client, monk
         assert db.get(Registration, 1).status.value == 'active'
     finally:
         db_gen.close()
+
+
+def test_admin_calendar_filters_and_detail(admin_client):
+    db_gen = app.dependency_overrides[get_db]()
+    try:
+        db = next(db_gen)
+        db.add_all([StudentGroup(id=2, name='G2'),
+                    User(id=5, role_id=2, full_name='Student 2', email='s2@example.invalid', password_hash='hash'),
+                    Student(id=2, user_id=5, group_id=2),
+                    StudentDebt(id=4, student_id=2, discipline_id=1, semester_id=1, current_points=12, deadline=date(2026, 12, 31)),
+                    StudentDebt(id=5, student_id=2, discipline_id=1, semester_id=2, current_points=11, deadline=date(2026, 12, 31)),
+                    DayRetake(id=4, discipline_id=1, responsible_teacher_id=2, created_by=4, time_slot_id=1,
+                              date=date(2026, 12, 20), aud_number='B', projected_count=4, status='scheduled')])
+        db.commit()
+    finally:
+        db_gen.close()
+    headers = {'Authorization': 'Bearer ' + create_access_token(1)}
+    path = '/api/v1/admin/retakes'
+    response = admin_client.get(path, headers=headers)
+    assert response.status_code == 200, response.text
+    rows = response.json()
+    assert [r['id'] for r in rows] == [1, 3, 4]
+    assert (rows[0]['discipline_name'], rows[0]['assessment_type'], rows[0]['teacher_name']) == ('Math', 'exam', 'Teacher')
+    assert rows[0]['registered_count'] == 1
+    assert rows[0]['groups'] == [{'id': 1, 'name': 'G1'}, {'id': 2, 'name': 'G2'}]
+    assert rows[1]['groups'] == []
+    def ids(params):
+        response = admin_client.get(path, params=params, headers=headers)
+        assert response.status_code == 200, response.text
+        return [r['id'] for r in response.json()]
+    assert ids({'discipline_id': 1}) == [1, 4]
+    assert ids({'teacher_id': 2}) == [4]
+    assert ids({'group_id': 2}) == [1, 4]
+    assert ids({'date_from': '2026-12-19', 'date_to': '2026-12-20'}) == [3, 4]
+    assert ids({'discipline_id': 1, 'teacher_id': 2, 'group_id': 2, 'date_to': '2026-12-20'}) == [4]
+    assert ids({'group_id': 999}) == []
+    assert admin_client.get(path, params={'date_from': '2026-12-21', 'date_to': '2026-12-20'}, headers=headers).status_code == 422
+    detail = admin_client.get(path + '/1', headers=headers)
+    assert detail.status_code == 200
+    assert detail.json() == rows[0]
+    cancelled = admin_client.get(path + '/2', headers=headers)
+    assert cancelled.status_code == 200 and cancelled.json()['status'] == 'cancelled'
+    assert admin_client.get(path + '/999', headers=headers).status_code == 404
+
+
+def test_admin_calendar_requires_admin(admin_client):
+    for path in ('/api/v1/admin/retakes', '/api/v1/admin/retakes/1'):
+        assert admin_client.get(path).status_code == 401
+        for user_id in (2, 3):
+            assert admin_client.get(path, headers={'Authorization': 'Bearer ' + create_access_token(user_id)}).status_code == 403
