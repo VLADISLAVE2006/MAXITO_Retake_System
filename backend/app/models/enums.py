@@ -4,6 +4,7 @@ from enum import StrEnum
 class RoleCode(StrEnum):
     student = 'student'
     teacher = 'teacher'
+    admin = 'admin'
 
 
 class AssessmentType(StrEnum):

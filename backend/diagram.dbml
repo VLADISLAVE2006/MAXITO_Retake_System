@@ -6,6 +6,7 @@ Enum assessment_type {
 Enum role_code {
   student
   teacher
+  admin
 }
 
 Enum retake_status {

@@ -40,3 +40,4 @@ def require_role(code: RoleCode):
 
 require_student = require_role(RoleCode.student)
 require_teacher = require_role(RoleCode.teacher)
+require_admin = require_role(RoleCode.admin)
