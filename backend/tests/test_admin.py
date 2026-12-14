@@ -330,10 +330,15 @@ def test_admin_exports_all_scheduled_retakes_as_xlsx(admin_client):
     assert 'attachment' in response.headers['content-disposition']
     workbook = load_workbook(BytesIO(response.content), data_only=False)
     sheet = workbook.active
+    assert sheet.title == 'ИП'
     assert sheet.max_row == 3
-    assert sheet['A2'].value.date() == date(2026, 12, 17)
-    assert sheet['E2'].value == '=2+2' and sheet['E2'].data_type == 's'
-    assert (sheet['J2'].value, sheet['K2'].value) == (10, 1)
+    assert [cell.value for cell in sheet[1]] == ['Институт', 'Кафедра', 'Дисциплина', 'Группы',
+                                                'Форма контроля', 'Дата', 'Время с', 'Время по', 'Аудитория']
+    assert (sheet['A2'].value, sheet['B2'].value) == ('ИРИП', 'Кафедра индустриального программирования')
+    assert sheet['C2'].value == '=2+2' and sheet['C2'].data_type == 's'
+    assert (sheet['D2'].value, sheet['E2'].value) == ('G1', 'Экзамен')
+    assert sheet['F2'].value.date() == date(2026, 12, 17)
+    assert (sheet['G2'].value, sheet['H2'].value, sheet['I2'].value) == (time(9), time(10, 30), 'A')
     with ZipFile(BytesIO(response.content)) as archive:
         sheet = ElementTree.fromstring(archive.read('xl/worksheets/sheet1.xml'))
     ns = {'x': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
@@ -341,7 +346,8 @@ def test_admin_exports_all_scheduled_retakes_as_xlsx(admin_client):
     assert len(rows) == 3
     cells = rows[1].findall('x:c', ns)
     values = [''.join(cell.itertext()) for cell in cells]
-    assert '=2+2' in values and 'Teacher' in values and 'G1' in values
+    assert '=2+2' in values and 'G1' in values
+    assert 'Teacher' not in values
     assert all(cell.find('x:f', ns) is None for cell in cells)
     assert any('No debts' in ''.join(cell.itertext()) for cell in rows[2].findall('x:c', ns))
 
@@ -366,7 +372,7 @@ def test_export_with_no_scheduled_retakes_contains_headers(admin_client):
     response = admin_client.get('/api/v1/admin/retakes/export.xlsx', headers=headers)
     assert response.status_code == 200
     sheet = load_workbook(BytesIO(response.content)).active
-    assert sheet.max_row == 1 and sheet['A1'].value == 'Дата'
+    assert sheet.max_row == 1 and sheet['A1'].value == 'Институт'
 
 
 def test_retake_notifications_are_private_and_keep_change_history(admin_client, monkeypatch):

@@ -1,5 +1,7 @@
 # API студента — чтение
 
+Список `GET /api/v1/student/debts` и карточка `GET /api/v1/student/debts/{debt_id}` возвращают `sdo_url` — необязательную общую ссылку на курс СДО по дисциплине. Если ссылка не заполнена, значение равно `null`; фронтенд может скрыть кнопку или показать её неактивной. Ссылка хранится в `disciplines.sdo_url`; API для её заполнения пока нет.
+
 Распаковать в backend, заменить router.py. Новых зависимостей и миграций нет.
 Запустить `docker compose up --build -d`, затем `docker compose exec backend python -m pytest -v`.
 В Swagger авторизоваться токеном студента. Все маршруты имеют префикс `/api/v1/student`.

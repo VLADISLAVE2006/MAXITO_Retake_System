@@ -79,7 +79,7 @@ def debt_rows(db, student_id, now, debt_id=None):
 def debt_read(row, now):
     debt, discipline, semester, registration_id = row
     return DebtRead(id=debt.id, discipline_id=discipline.id, discipline_name=discipline.name,
-                    assessment_type=discipline.assessment_type, semester_id=semester.id,
+                    assessment_type=discipline.assessment_type, sdo_url=discipline.sdo_url, semester_id=semester.id,
                     academic_year=semester.academic_year, course=semester.course, semester=semester.semester,
                     current_points=debt.current_points, deadline=debt.deadline,
                     eligible=debt.current_points >= 10, expired=debt.deadline < now.date(),

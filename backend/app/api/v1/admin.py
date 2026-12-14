@@ -101,27 +101,27 @@ def calendar(discipline_id: int | None = Query(default=None, gt=0),
 @router.get('/retakes/export.xlsx')
 def export_retakes(db: Session = Depends(get_db)):
     rows = db.execute(calendar_query().where(DayRetake.status == RetakeStatus.scheduled)
-                      .order_by(DayRetake.date, TimeSlot.start_time, DayRetake.id)).all()
+                      .order_by(Discipline.name, Discipline.id, DayRetake.date, TimeSlot.start_time, DayRetake.id)).all()
     workbook = Workbook()
     sheet = workbook.active
-    sheet.title = 'Пересдачи'
-    sheet.append(['Дата', 'Пара', 'Начало', 'Окончание', 'Дисциплина', 'Тип контроля',
-                  'Преподаватель', 'Аудитория', 'Группы с должниками', 'Плановое количество', 'Записано'])
+    sheet.title = 'ИП'
+    sheet.append(['Институт', 'Кафедра', 'Дисциплина', 'Группы', 'Форма контроля',
+                  'Дата', 'Время с', 'Время по', 'Аудитория'])
     for cell in sheet[1]:
         cell.font = Font(bold=True)
-    labels = {'exam': 'ЭКЗ', 'credit': 'ЗАЧ', 'coursework': 'КУР'}
+    labels = {'exam': 'Экзамен', 'credit': 'Зачет', 'coursework': 'Курсовая работа'}
     for item in calendar_items(db, rows):
-        values = [item.date, item.time_slot.para_number, item.time_slot.start_time, item.time_slot.end_time,
-                  item.discipline_name, labels[item.assessment_type], item.teacher_name, item.aud_number,
-                  ', '.join(group.name for group in item.groups), item.projected_count, item.registered_count]
+        values = ['ИРИП', 'Кафедра индустриального программирования', item.discipline_name,
+                  ', '.join(group.name for group in item.groups), labels[item.assessment_type],
+                  item.date, item.time_slot.start_time, item.time_slot.end_time, item.aud_number]
         sheet.append(values)
         for cell, value in zip(sheet[sheet.max_row], values):
             if isinstance(value, str):
                 cell.data_type = 's'
-        sheet.cell(sheet.max_row, 1).number_format = 'DD.MM.YYYY'
-        sheet.cell(sheet.max_row, 3).number_format = 'HH:MM'
-        sheet.cell(sheet.max_row, 4).number_format = 'HH:MM'
-    for column, width in zip('ABCDEFGHIJK', (14, 8, 12, 12, 30, 16, 30, 18, 30, 22, 14)):
+        sheet.cell(sheet.max_row, 6).number_format = 'DD.MM.YYYY'
+        sheet.cell(sheet.max_row, 7).number_format = 'HH:MM'
+        sheet.cell(sheet.max_row, 8).number_format = 'HH:MM'
+    for column, width in zip('ABCDEFGHI', (14, 40, 45, 30, 20, 14, 12, 12, 18)):
         sheet.column_dimensions[column].width = width
     sheet.freeze_panes = 'A2'
     sheet.auto_filter.ref = sheet.dimensions

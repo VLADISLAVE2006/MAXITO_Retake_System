@@ -18,6 +18,7 @@ class DebtRead(BaseModel):
     discipline_id: int
     discipline_name: str
     assessment_type: AssessmentType
+    sdo_url: str | None
     semester_id: int
     academic_year: str
     course: int
