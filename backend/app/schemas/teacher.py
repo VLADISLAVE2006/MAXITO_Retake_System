@@ -87,17 +87,3 @@ class ParticipantRead(BaseModel):
     full_name: str
     group_name: str
     status: RegistrationStatus
-
-
-class RecommendationConflicts(BaseModel):
-    exam_conflict: int
-    daily_limit_conflict: int
-    time_slot_conflict: int
-
-
-class TeacherRecommendation(BaseModel):
-    total_debtors: int
-    available_debtors: int
-    unavailable_debtors: int
-    availability_percentage: float
-    conflict_reasons: RecommendationConflicts

@@ -21,20 +21,22 @@ P = '/api/v1/student/registrations'
     ('credit', 'coursework', 0, 201),
 ])
 def test_daily_limit_for_new_registration(client, existing_kind, new_kind, existing_count, expected):
-    from datetime import date
+    from datetime import date, time
     from app.main import app
     from app.core.database import get_db
-    from app.models import Discipline, StudentDebt, DayRetake, Registration
+    from app.models import Discipline, StudentDebt, DayRetake, Registration, TimeSlot
     gen = app.dependency_overrides[get_db]()
     db = next(gen)
     try:
         db.get(Registration, 1).status = 'cancelled'
+        db.add_all([TimeSlot(id=2, para_number=2, start_time=time(11), end_time=time(12)),
+                    TimeSlot(id=3, para_number=3, start_time=time(13), end_time=time(14))])
         for i in range(existing_count + 1):
             kind = new_kind if i == existing_count else existing_kind
             ident = 10 + i
             db.add(Discipline(id=ident, name=f'Discipline {ident}', assessment_type=kind))
             db.add(StudentDebt(id=ident, student_id=1, discipline_id=ident, semester_id=1, current_points=10, deadline=date(2026, 12, 20)))
-            db.add(DayRetake(id=ident, discipline_id=ident, responsible_teacher_id=1, created_by=2, time_slot_id=1, date=date(2026, 12, 18), aud_number='A', projected_count=1, status='scheduled'))
+            db.add(DayRetake(id=ident, discipline_id=ident, responsible_teacher_id=1, created_by=2, time_slot_id=i+1, date=date(2026, 12, 18), aud_number='A', projected_count=1, status='scheduled'))
             if i < existing_count:
                 db.add(Registration(student_debt_id=ident, day_retake_id=ident, status='active'))
         db.commit()
@@ -126,3 +128,57 @@ def test_transfer_to_day_with_coursework_is_rejected(client):
         gen.close()
     assert client.patch(P+'/1', json={'day_retake_id': 11}).status_code == 409
     assert next(item for item in client.get(P).json() if item['id'] == 1)['status'] == 'active'
+def test_daily_rules(client):
+    from app.main import app
+    from app.core.database import get_db
+    from app.models import DayRetake, Discipline, StudentDebt, TimeSlot
+    from datetime import date, time
+    gen = app.dependency_overrides[get_db]()
+    db = next(gen)
+    try:
+        for i in (2, 3):
+            db.add(TimeSlot(id=i, para_number=i, start_time=time(10+i), end_time=time(11+i)))
+        for i in (3, 4, 5, 6):
+            db.add(Discipline(id=i, name=f'D{i}', assessment_type='credit'))
+            db.add(StudentDebt(id=i, student_id=1, discipline_id=i, semester_id=1,
+                               current_points=12, deadline=date(2026,12,20)))
+            db.add(DayRetake(id=i, discipline_id=i, responsible_teacher_id=1, created_by=2,
+                            time_slot_id={3:2,4:3,5:1,6:2}[i], date=date(2026,12,17),
+                            aud_number='B', projected_count=5, status='scheduled'))
+        db.commit()
+    finally:
+        gen.close()
+    def register(i):
+        return client.post(P, json={'student_debt_id':i,'day_retake_id':i})
+    assert register(3).status_code == 409  # exam + credit
+    assert client.delete(P+'/1').status_code == 204
+    assert register(3).status_code == 201
+    assert register(6).status_code == 409  # same slot
+    assert register(4).status_code == 201
+    assert register(5).status_code == 409  # third credit
+    assert register(1).status_code == 409  # credit + exam
+
+
+def test_transfer_daily_conflict(client):
+    from app.main import app
+    from app.core.database import get_db
+    from app.models import DayRetake, Discipline, StudentDebt, TimeSlot
+    from datetime import date, time
+    gen = app.dependency_overrides[get_db]()
+    db = next(gen)
+    try:
+        db.add(TimeSlot(id=2, para_number=2, start_time=time(11), end_time=time(12)))
+        db.add(Discipline(id=3, name='Credit', assessment_type='credit'))
+        db.add(StudentDebt(id=3, student_id=1, discipline_id=3, semester_id=1,
+                           current_points=12, deadline=date(2026,12,20)))
+        for i, discipline, day, slot in [(3,3,19,1),(4,1,19,2),(5,1,17,2)]:
+            db.add(DayRetake(id=i, discipline_id=discipline, responsible_teacher_id=1, created_by=2,
+                            time_slot_id=slot, date=date(2026,12,day), aud_number='B',
+                            projected_count=5, status='scheduled'))
+        db.commit()
+    finally:
+        gen.close()
+    assert client.post(P, json={'student_debt_id':3,'day_retake_id':3}).status_code == 201
+    assert client.patch(P+'/1', json={'day_retake_id':4}).status_code == 409
+    assert any(r['id']==1 and r['status']=='active' for r in client.get(P).json())
+    assert client.patch(P+'/1', json={'day_retake_id':5}).status_code == 200

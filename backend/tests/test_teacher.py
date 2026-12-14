@@ -122,7 +122,8 @@ def test_move_checks_student_daily_limit(client, moving_type, other_types, other
     from app.models import StudentGroup, Student, StudentDebt, Semester, DayRetake, Registration
     with next_db() as db:
         db.get(Discipline, 1).assessment_type = moving_type
-        db.add_all([Role(id=2, code='student', name='Student'), User(id=2, role_id=1, full_name='Other teacher', email='t2@test.invalid'), Teacher(id=2, user_id=2), User(id=3, role_id=2, full_name='Student', email='s@test.invalid'),
+        db.add_all([TimeSlot(id=2, para_number=2, start_time=time(11), end_time=time(12)),
+                    Role(id=2, code='student', name='Student'), User(id=2, role_id=1, full_name='Other teacher', email='t2@test.invalid'), Teacher(id=2, user_id=2), User(id=3, role_id=2, full_name='Student', email='s@test.invalid'),
                     StudentGroup(id=1, name='G'), Student(id=1, user_id=3, group_id=1),
                     Semester(id=1, academic_year='2026/2027', course=1, semester=1),
                     StudentDebt(id=1, student_id=1, discipline_id=1, semester_id=1, current_points=12, deadline=date(2026, 12, 31)),
@@ -131,9 +132,31 @@ def test_move_checks_student_daily_limit(client, moving_type, other_types, other
         for i, kind in enumerate(other_types, 10):
             db.add_all([Discipline(id=i, name=f'D{i}', assessment_type=kind),
                         StudentDebt(id=i, student_id=1, discipline_id=i, semester_id=1, current_points=12, deadline=date(2026, 12, 31)),
-                        DayRetake(id=i, discipline_id=i, responsible_teacher_id=2, created_by=2, time_slot_id=1, date=date(2026, 12, 19), aud_number='A', projected_count=10, status='scheduled'),
+                        DayRetake(id=i, discipline_id=i, responsible_teacher_id=2, created_by=2, time_slot_id=2, date=date(2026, 12, 19), aud_number='A', projected_count=10, status='scheduled'),
                         Registration(id=i, student_debt_id=i, day_retake_id=i, status=other_status)])
         db.commit()
     response = client.patch('/api/v1/teacher/retakes/1', json={'date': '2026-12-19'})
     assert response.status_code == expected, response.text
     assert client.get('/api/v1/teacher/retakes/1').json()['date'] == ('2026-12-17' if expected == 409 else '2026-12-19')
+
+
+def test_teacher_cannot_move_credit_to_registered_students_other_slot(client):
+    from app.models import StudentGroup, Student, StudentDebt, Semester, DayRetake, Registration
+    with next_db() as db:
+        db.get(Discipline, 1).assessment_type = 'credit'
+        db.add_all([TimeSlot(id=2, para_number=2, start_time=time(11), end_time=time(12)),
+                    Role(id=2, code='student', name='Student'),
+                    User(id=2, role_id=1, full_name='Other teacher', email='t2@test.invalid'),
+                    Teacher(id=2, user_id=2), User(id=3, role_id=2, full_name='Student', email='s@test.invalid'),
+                    StudentGroup(id=1, name='G'), Student(id=1, user_id=3, group_id=1),
+                    Semester(id=1, academic_year='2026/2027', course=1, semester=1),
+                    StudentDebt(id=1, student_id=1, discipline_id=1, semester_id=1, current_points=12, deadline=date(2026, 12, 31)),
+                    StudentDebt(id=2, student_id=1, discipline_id=2, semester_id=1, current_points=12, deadline=date(2026, 12, 31)),
+                    DayRetake(id=1, discipline_id=1, responsible_teacher_id=1, created_by=1, time_slot_id=1, date=date(2026, 12, 17), aud_number='A', projected_count=10, status='scheduled'),
+                    DayRetake(id=2, discipline_id=2, responsible_teacher_id=2, created_by=2, time_slot_id=2, date=date(2026, 12, 17), aud_number='A', projected_count=10, status='scheduled'),
+                    Registration(id=1, student_debt_id=1, day_retake_id=1, status='active'),
+                    Registration(id=2, student_debt_id=2, day_retake_id=2, status='active')])
+        db.commit()
+    response = client.patch('/api/v1/teacher/retakes/1', json={'time_slot_id': 2})
+    assert response.status_code == 409
+    assert client.get('/api/v1/teacher/retakes/1').json()['time_slot']['id'] == 1

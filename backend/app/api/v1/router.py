@@ -15,3 +15,9 @@ router.include_router(admin_router)
 
 from app.api.v1.registrations import router as registrations_router
 router.include_router(registrations_router)
+
+from app.api.v1.recommendations import router as recommendations_router
+router.include_router(recommendations_router)
+
+from app.api.v1.teacher_recommendations import router as teacher_recommendations_router
+router.include_router(teacher_recommendations_router)
