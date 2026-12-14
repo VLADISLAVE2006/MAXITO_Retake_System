@@ -4,8 +4,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.models import Student, StudentDebt, Registration, DayRetake, TimeSlot
-from app.models.enums import RegistrationStatus as RS, RetakeStatus
+from app.models import Student, StudentDebt, Registration, DayRetake, TimeSlot, Discipline
+from app.models.enums import RegistrationStatus as RS, RetakeStatus, AssessmentType
 from app.api.v1 import student as api
 from app.schemas.registration import RegistrationCreate, RegistrationUpdate, RegistrationRead
 
@@ -13,6 +13,7 @@ router = APIRouter(prefix='/student/registrations', tags=['student'])
 
 
 def lock_debt(db, student, debt_id):
+    db.execute(select(Student.id).where(Student.id == student.id).with_for_update()).scalar_one()
     debt = db.scalar(select(StudentDebt).where(StudentDebt.id == debt_id,
                      StudentDebt.student_id == student.id).with_for_update())
     if debt is None:
@@ -51,6 +52,23 @@ def validate_target(db, debt, retake, now):
         or retake.status != RetakeStatus.scheduled
         or datetime.combine(retake.date, slot.end_time) <= now.replace(tzinfo=None)):
         raise HTTPException(409, 'Registration is not available')
+
+
+def validate_daily_limit(db, student, debt, retake, exclude_registration_id=None):
+    stmt = (select(Discipline.assessment_type)
+            .select_from(Registration)
+            .join(StudentDebt, StudentDebt.id == Registration.student_debt_id)
+            .join(DayRetake, DayRetake.id == Registration.day_retake_id)
+            .join(Discipline, Discipline.id == DayRetake.discipline_id)
+            .where(StudentDebt.student_id == student.id, DayRetake.date == retake.date,
+                   DayRetake.status == RetakeStatus.scheduled,
+                   Registration.status.in_([RS.active, RS.archived])))
+    if exclude_registration_id is not None:
+        stmt = stmt.where(Registration.id != exclude_registration_id)
+    existing = db.scalars(stmt).all()
+    kind = db.get(Discipline, debt.discipline_id).assessment_type
+    if existing and (kind == AssessmentType.exam or AssessmentType.exam in existing or len(existing) >= 2):
+        raise HTTPException(409, 'Daily retake limit exceeded')
 
 
 def commit(db):
@@ -97,6 +115,7 @@ def create(data: RegistrationCreate, student: Student = Depends(api.student_prof
             raise HTTPException(409, 'Debt already has an active registration')
         old.status = status
         db.flush()
+    validate_daily_limit(db, student, debt, targets[data.day_retake_id])
     reg = Registration(student_debt_id=debt.id, day_retake_id=data.day_retake_id, status=RS.active)
     db.add(reg)
     commit(db)
@@ -114,6 +133,7 @@ def transfer(registration_id: int, data: RegistrationUpdate, student: Student = 
     validate_target(db, debt, targets.get(data.day_retake_id), now)
     if old.day_retake_id == data.day_retake_id:
         return read(db, student, old, now)
+    validate_daily_limit(db, student, debt, targets[data.day_retake_id], old.id)
     old.status = RS.cancelled
     db.flush()
     reg = Registration(student_debt_id=debt.id, day_retake_id=data.day_retake_id, status=RS.active)
