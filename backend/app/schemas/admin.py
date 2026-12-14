@@ -1,8 +1,10 @@
 from typing import Literal
+from datetime import date
 
 from pydantic import BaseModel
 
-from app.models.enums import AssessmentType
+from app.models.enums import AssessmentType, RetakeStatus
+from app.schemas.time_slot import TimeSlotRead
 
 
 class AdminDisciplineCard(BaseModel):
@@ -26,3 +28,35 @@ class AdminStatistics(BaseModel):
 class AdminDashboard(BaseModel):
     statistics: AdminStatistics
     disciplines: list[AdminDisciplineCard]
+
+
+class AdminDebt(BaseModel):
+    debt_id: int
+    student_id: int
+    full_name: str
+    group_name: str
+    semester_id: int
+    current_points: int
+    deadline: date
+
+
+class AdminRetake(BaseModel):
+    id: int
+    responsible_teacher_id: int
+    teacher_name: str
+    date: date
+    time_slot: TimeSlotRead
+    aud_number: str
+    projected_count: int
+    registered_count: int
+    status: RetakeStatus
+
+
+class AdminDisciplineDetail(BaseModel):
+    id: int
+    name: str
+    assessment_type: AssessmentType
+    groups: list[str]
+    debtors_count: int
+    debts: list[AdminDebt]
+    retakes: list[AdminRetake]

@@ -12,7 +12,7 @@ from app.core.database import Base, get_db
 from app.core.security import create_access_token
 from app.api.v1 import admin
 from app.models import (Role, User, Teacher, Student, StudentGroup, Discipline,
-                        ControlledDiscipline, StudentDebt, Semester, DayRetake, TimeSlot)
+                        ControlledDiscipline, StudentDebt, Semester, DayRetake, TimeSlot, Registration)
 
 
 @pytest.fixture
@@ -44,7 +44,9 @@ def admin_client(monkeypatch):
                     DayRetake(id=2, discipline_id=2, responsible_teacher_id=2, created_by=4, time_slot_id=1,
                               date=date(2026, 12, 18), aud_number='A', projected_count=10, status='cancelled'),
                     DayRetake(id=3, discipline_id=3, responsible_teacher_id=1, created_by=3, time_slot_id=1,
-                              date=date(2026, 12, 19), aud_number='A', projected_count=10, status='scheduled')])
+                              date=date(2026, 12, 19), aud_number='A', projected_count=10, status='scheduled'),
+                    Registration(id=1, student_debt_id=1, day_retake_id=1, status='active'),
+                    Registration(id=2, student_debt_id=2, day_retake_id=1, status='cancelled')])
         db.commit()
     def override_db():
         with Session(engine) as db:
@@ -84,3 +86,34 @@ def test_admin_dashboard_requires_admin(admin_client):
     for user_id in (2, 3):
         headers = {'Authorization': 'Bearer ' + create_access_token(user_id)}
         assert admin_client.get('/api/v1/admin/disciplines', headers=headers).status_code == 403
+
+
+def test_admin_discipline_detail_returns_debts_and_retakes(admin_client):
+    headers = {'Authorization': 'Bearer ' + create_access_token(1)}
+    response = admin_client.get('/api/v1/admin/disciplines/1', headers=headers)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert (body['id'], body['name'], body['assessment_type']) == (1, 'Math', 'exam')
+    assert body['groups'] == ['G1']
+    assert body['debtors_count'] == 1
+    assert [(d['debt_id'], d['student_id'], d['full_name'], d['group_name'], d['current_points'])
+            for d in body['debts']] == [(1, 1, 'Student', 'G1', 10), (2, 1, 'Student', 'G1', 10)]
+    assert len(body['retakes']) == 1
+    retake = body['retakes'][0]
+    assert (retake['id'], retake['responsible_teacher_id'], retake['teacher_name']) == (1, 1, 'Teacher')
+    assert (retake['date'], retake['aud_number'], retake['registered_count']) == ('2026-12-17', 'A', 1)
+    assert retake['time_slot']['para_number'] == 1
+
+
+def test_admin_discipline_detail_handles_empty_missing_and_access(admin_client):
+    path = '/api/v1/admin/disciplines/'
+    headers = {'Authorization': 'Bearer ' + create_access_token(1)}
+    assert admin_client.get(path + '999', headers=headers).status_code == 404
+    body = admin_client.get(path + '3', headers=headers).json()
+    assert body['debtors_count'] == 0
+    assert body['groups'] == [] and body['debts'] == []
+    assert len(body['retakes']) == 1
+    assert admin_client.get(path + '2', headers=headers).json()['retakes'][0]['status'] == 'cancelled'
+    assert admin_client.get(path + '1').status_code == 401
+    for user_id in (2, 3):
+        assert admin_client.get(path + '1', headers={'Authorization': 'Bearer ' + create_access_token(user_id)}).status_code == 403
