@@ -4,12 +4,39 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.models import Student, StudentDebt, Registration, DayRetake, TimeSlot
-from app.models.enums import RegistrationStatus as RS, RetakeStatus
+from app.models import Student, StudentDebt, Registration, DayRetake, TimeSlot, Discipline
+from app.models.enums import RegistrationStatus as RS, RetakeStatus, AssessmentType
 from app.api.v1 import student as api
 from app.schemas.registration import RegistrationCreate, RegistrationUpdate, RegistrationRead
 
+from app.services.retake_rules import RetakeSlot, compatible
+
 router = APIRouter(prefix='/student/registrations', tags=['student'])
+
+
+def lock_student(db, student):
+    # Serialize registration mutations across different debts of one student.
+    db.execute(select(Student.id).where(Student.id == student.id).with_for_update()).scalar_one()
+
+
+def validate_schedule(db, student, debt, target, exclude_id=None):
+    stmt = (select(DayRetake.date, DayRetake.time_slot_id, Discipline.assessment_type)
+            .select_from(Registration)
+            .join(StudentDebt, StudentDebt.id == Registration.student_debt_id)
+            .join(DayRetake, DayRetake.id == Registration.day_retake_id)
+            .join(Discipline, Discipline.id == StudentDebt.discipline_id)
+            .where(StudentDebt.student_id == student.id, Registration.status == RS.active,
+                   DayRetake.status == RetakeStatus.scheduled, DayRetake.date == target.date))
+    if exclude_id is not None:
+        stmt = stmt.where(Registration.id != exclude_id)
+    # Match the optimizer: only effectively active registrations count.
+    stmt = stmt.join(TimeSlot, TimeSlot.id == DayRetake.time_slot_id).where(api.upcoming(api.moscow_now()))
+    chosen = [RetakeSlot(day, slot, kind == AssessmentType.exam)
+              for day, slot, kind in db.execute(stmt)]
+    option = RetakeSlot(target.date, target.time_slot_id,
+                        db.get(Discipline, debt.discipline_id).assessment_type == AssessmentType.exam)
+    if not compatible(option, chosen):
+        raise HTTPException(409, 'Retake schedule conflict: maximum two credits or one exam per day; no overlapping slots')
 
 
 def lock_debt(db, student, debt_id):
@@ -85,6 +112,7 @@ def registrations(student: Student = Depends(api.student_profile), db: Session =
 
 @router.post('', response_model=RegistrationRead, status_code=201)
 def create(data: RegistrationCreate, student: Student = Depends(api.student_profile), db: Session = Depends(get_db)):
+    lock_student(db, student)
     debt = lock_debt(db, student, data.student_debt_id)
     old = active_registration(db, debt)
     targets = lock_retakes(db, [data.day_retake_id] + ([old.day_retake_id] if old else []))
@@ -97,6 +125,7 @@ def create(data: RegistrationCreate, student: Student = Depends(api.student_prof
             raise HTTPException(409, 'Debt already has an active registration')
         old.status = status
         db.flush()
+    validate_schedule(db, student, debt, targets[data.day_retake_id])
     reg = Registration(student_debt_id=debt.id, day_retake_id=data.day_retake_id, status=RS.active)
     db.add(reg)
     commit(db)
@@ -105,6 +134,7 @@ def create(data: RegistrationCreate, student: Student = Depends(api.student_prof
 
 @router.patch('/{registration_id}', response_model=RegistrationRead)
 def transfer(registration_id: int, data: RegistrationUpdate, student: Student = Depends(api.student_profile), db: Session = Depends(get_db)):
+    lock_student(db, student)
     old, debt = owned_registration(db, student, registration_id)
     targets = lock_retakes(db, [old.day_retake_id, data.day_retake_id])
     db.refresh(old)
@@ -114,6 +144,7 @@ def transfer(registration_id: int, data: RegistrationUpdate, student: Student = 
     validate_target(db, debt, targets.get(data.day_retake_id), now)
     if old.day_retake_id == data.day_retake_id:
         return read(db, student, old, now)
+    validate_schedule(db, student, debt, targets[data.day_retake_id], exclude_id=old.id)
     old.status = RS.cancelled
     db.flush()
     reg = Registration(student_debt_id=debt.id, day_retake_id=data.day_retake_id, status=RS.active)
@@ -124,6 +155,7 @@ def transfer(registration_id: int, data: RegistrationUpdate, student: Student = 
 
 @router.delete('/{registration_id}', status_code=204)
 def cancel(registration_id: int, student: Student = Depends(api.student_profile), db: Session = Depends(get_db)):
+    lock_student(db, student)
     reg, _ = owned_registration(db, student, registration_id)
     targets = lock_retakes(db, [reg.day_retake_id])
     db.refresh(reg)

@@ -13,3 +13,6 @@ router.include_router(teacher_router)
 
 from app.api.v1.registrations import router as registrations_router
 router.include_router(registrations_router)
+
+from app.api.v1.recommendations import router as recommendations_router
+router.include_router(recommendations_router)
