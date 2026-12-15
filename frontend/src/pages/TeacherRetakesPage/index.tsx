@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { Breadcrumb, Button, Card, Empty, Modal, Tag } from "antd";
-import { Archive, Users } from "lucide-react";
+import { Archive, CalendarCheck, Library, Users } from "lucide-react";
 import { formatTimeSlot } from "@/api/session";
 import { colors } from "@/assets/theme";
+import { StatusFilter } from "@/components/retakes/RetakeStatusFilter";
 import { SummaryRow } from "@/components/retakes/RetakeSummary/RetakeSummary";
 import { useTeacherContext } from "@/components/teacher/TeacherRetakesLayout";
 import { formatIsoDateRu } from "@/schedule";
@@ -11,18 +12,51 @@ import "@/components/retakes/RetakeCard/RetakeCard.scss";
 import "../RetakesPage/RetakesPage.scss";
 import "./TeacherRetakesPage.scss";
 
+type DisciplineFilter = "all" | "booked" | "noDates";
+
+const groupPlural = new Intl.PluralRules("ru");
+
+function groupSummary(groups: string[]) {
+  if (groups.length < 2) return groups[0] ?? "Нет групп";
+  const remaining = groups.length - 1;
+  const form = groupPlural.select(remaining);
+  const noun = form === "one" ? "группа" : form === "few" ? "группы" : "групп";
+  return `${groups[0]} и ещё ${remaining} ${noun}`;
+}
+
 export function TeacherRetakesPage() {
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [filter, setFilter] = useState<DisciplineFilter>("all");
   const [params, setParams] = useSearchParams();
   const sessionsVisible = params.get("tab") === "sessions";
-  const [scheduleOpen, setScheduleOpen] = useState(false);
-  const { disciplines, retakes } = useTeacherContext();
+  const navigate = useNavigate();
+  const { disciplines: disciplineList, retakes } = useTeacherContext();
 
-  const disciplineById = new Map(disciplines.map((d) => [d.id, d]));
+  const disciplineById = new Map(disciplineList.map((d) => [d.id, d]));
   const scheduledRetakes = retakes.filter((r) => r.status === "scheduled");
-  const upcomingRetakes = scheduledRetakes.filter((r) => !r.elapsed);
   const elapsedRetakes = scheduledRetakes.filter((r) => r.elapsed);
-  const disciplinesWithRetakes = new Set(upcomingRetakes.map((r) => r.discipline_id)).size;
-
+  const disciplines = disciplineList.map((item) => {
+    const { upcoming_retakes, registered_count, projected_count } = item;
+    if (upcoming_retakes != null && registered_count != null && projected_count != null) {
+      return { ...item, upcoming_retakes, registered_count, projected_count };
+    }
+    const upcoming = scheduledRetakes.filter((r) => !r.elapsed && r.discipline_id === item.id);
+    return {
+      ...item,
+      upcoming_retakes: upcoming_retakes ?? upcoming.length,
+      registered_count:
+        registered_count ?? upcoming.reduce((total, r) => total + r.registered_count, 0),
+      projected_count:
+        projected_count ?? upcoming.reduce((total, r) => total + r.projected_count, 0),
+    };
+  });
+  const withDates = disciplines.filter((item) => item.upcoming_retakes > 0);
+  const visibleDisciplines =
+    filter === "all"
+      ? disciplines
+      : filter === "booked"
+        ? withDates
+        : disciplines.filter((item) => item.upcoming_retakes === 0);
   const groupedByDate = new Map<string, typeof scheduledRetakes>();
   for (const retake of scheduledRetakes) {
     const list = groupedByDate.get(retake.date) ?? [];
@@ -50,7 +84,7 @@ export function TeacherRetakesPage() {
           <ul className="summary-list">
             <SummaryRow
               label="Дисциплин с датами"
-              count={disciplinesWithRetakes}
+              count={withDates.length}
               total={disciplines.length}
               color={colors.accent}
             />
@@ -62,24 +96,74 @@ export function TeacherRetakesPage() {
             />
           </ul>
           <div className="schedule-action">
-            <Button type="primary" size="large" onClick={() => setScheduleOpen(true)}>
-              Расписание пересдач
+            <Button
+              type="primary"
+              size="large"
+              disabled={!disciplines.length}
+              onClick={() => void navigate("new")}
+            >
+              + Добавить дату
             </Button>
           </div>
         </section>
         <section className="teacher-list" aria-label="Мои пересдачи">
-          <div className="teacher-switch">
-            {["Дисциплины", "Пересдачи"].map((label, index) => (
+          <div className="teacher-toolbar">
+            <div className="teacher-switch">
               <Button
-                key={label}
-                icon={<Archive size={14} />}
-                aria-pressed={sessionsVisible === (index === 1)}
-                onClick={() => setParams(index === 1 ? { tab: "sessions" } : {})}
+                icon={<Library size={16} />}
+                aria-pressed={!sessionsVisible}
+                onClick={() => setParams({})}
               >
-                {label}
+                Дисциплины
               </Button>
-            ))}
+              <Button
+                icon={<CalendarCheck size={16} />}
+                aria-pressed={sessionsVisible}
+                onClick={() => setParams({ tab: "sessions" })}
+              >
+                Пересдачи
+              </Button>
+              <Button
+                aria-label="Архив пересдач"
+                title="Архив пересдач"
+                icon={<Archive size={14} />}
+                onClick={() => setArchiveOpen(true)}
+              />
+            </div>{" "}
+            {!sessionsVisible && (
+              <StatusFilter<DisciplineFilter>
+                label="Статус дисциплины"
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { value: "all", label: "Все" },
+                  { value: "booked", label: "Есть запись" },
+                  { value: "noDates", label: "Нет дат" },
+                ]}
+              />
+            )}
           </div>
+          <Modal
+            title="Архив пересдач"
+            open={archiveOpen}
+            onCancel={() => setArchiveOpen(false)}
+            footer={null}
+          >
+            {elapsedRetakes.length ? (
+              <ul className="teacher-archive">
+                {elapsedRetakes.map((item) => (
+                  <li key={item.id}>
+                    <Link to={`/teacher/retakes/${item.discipline_id}/${item.id}`}>
+                      {formatIsoDateRu(item.date)} · {formatTimeSlot(item.time_slot)} ·{" "}
+                      {item.discipline_name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Нет прошедших пересдач" />
+            )}
+          </Modal>
           {sessionsVisible ? (
             sessionDays.length ? (
               sessionDays.map(({ iso, date, entries }) => (
@@ -127,13 +211,23 @@ export function TeacherRetakesPage() {
             ) : (
               <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Нет назначенных пересдач" />
             )
+          ) : visibleDisciplines.length === 0 ? (
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description="Нет дисциплин по выбранному статусу"
+            />
           ) : (
-            disciplines.map((item) => {
-              const count = upcomingRetakes.filter((r) => r.discipline_id === item.id).length;
+            visibleDisciplines.map((item) => {
+              const count = item.upcoming_retakes;
               const [status, color] = count
                 ? ["Запись", colors.booked]
                 : ["Нет дат", colors.blocked];
-              const typeLabel = item.assessment_type === "exam" ? "ЭКЗ" : "ЗАЧ";
+              const typeLabel =
+                item.assessment_type === "coursework"
+                  ? "КУР"
+                  : item.assessment_type === "exam"
+                    ? "ЭКЗ"
+                    : "ЗАЧ";
               return (
                 <Card key={item.id} className="retake-card booked">
                   <div className="retake-details">
@@ -153,10 +247,12 @@ export function TeacherRetakesPage() {
                     </Link>
                   </h2>
                   <div className="retake-footer">
-                    <span>Должников: {item.debtors_count}</span>
+                    <span title={item.groups?.join(", ")}>
+                      {item.groups ? groupSummary(item.groups) : "Группы не указаны"}
+                    </span>
                     <span>
                       <Users size={16} />
-                      {item.debtors_count}
+                      {item.registered_count}/{item.projected_count}
                     </span>
                   </div>
                 </Card>
@@ -165,28 +261,6 @@ export function TeacherRetakesPage() {
           )}
         </section>
       </div>
-      <Modal
-        title="Расписание пересдач"
-        open={scheduleOpen}
-        onCancel={() => setScheduleOpen(false)}
-        footer={null}
-      >
-        {sessionDays.length ? (
-          sessionDays.map(({ iso, date, entries }) => (
-            <section key={iso}>
-              <strong>{date}</strong>
-              {entries.map((item) => (
-                <p className="schedule-card-line" key={item.id}>
-                  {formatTimeSlot(item.time_slot)} <span>{item.discipline_name}</span>{" "}
-                  {item.aud_number}
-                </p>
-              ))}
-            </section>
-          ))
-        ) : (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Нет назначенных пересдач" />
-        )}
-      </Modal>
     </>
   );
 }

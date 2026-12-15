@@ -20,9 +20,30 @@ export function RetakeStatusFilter({
   onChange: (value: RetakeFilter) => void;
 }) {
   return (
+    <StatusFilter<RetakeFilter>
+      label="Статус пересдачи"
+      value={value}
+      onChange={onChange}
+      options={options}
+    />
+  );
+}
+
+export function StatusFilter<T extends string>({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: T;
+  onChange: (value: T) => void;
+  options: { value: T; label: string }[];
+}) {
+  return (
     <ConfigProvider theme={statusFilterTheme}>
-      <Select<RetakeFilter>
-        aria-label="Статус пересдачи"
+      <Select<T>
+        aria-label={label}
         size="large"
         value={value}
         onChange={onChange}

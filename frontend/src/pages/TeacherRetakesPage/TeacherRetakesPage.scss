@@ -12,10 +12,14 @@
     margin-top: 70px;
   }
   .schedule-action .ant-btn {
+    width: min(100%, 200px);
+    min-height: 40px;
+    font-weight: 500;
     font-size: 15px;
     border-radius: 10px;
   }
   .retake-card h2 {
+    font-weight: 500;
     margin: 14.5px 0;
   }
   .retake-card {
@@ -24,6 +28,7 @@
     line-height: 20px;
   }
   .retake-footer {
+    overflow-wrap: anywhere;
     justify-content: space-between;
     color: var(--text-light);
     border-color: var(--stroke-main);
@@ -76,25 +81,62 @@
   gap: 24px;
   grid-template-columns: minmax(0, 1fr);
 }
-.teacher-switch {
-  display: flex;
+.teacher-toolbar,
+.teacher-archive {
+  display: grid;
   gap: 8px;
+}
+.teacher-archive {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.teacher-toolbar {
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
+
+  .retake-status-filter.ant-select {
+    border-radius: 8px;
+    padding-inline: 12px 16px;
+  }
+}
+.teacher-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 42px;
+  gap: 8px;
+
   .ant-btn {
-    flex: 1;
-    justify-content: start;
     height: 40px;
     color: var(--text-main);
     box-shadow: none;
     border-color: var(--stroke-main);
-    padding-inline: 13px;
-  }
-  [aria-pressed="false"] {
+    border-radius: 8px;
     background: var(--tag-grey);
+    padding-inline: 12px;
+  }
+  [aria-pressed] {
+    justify-content: start;
+  }
+  [aria-pressed="true"] {
+    background: var(--background-main);
+  }
+  .ant-btn-icon-only {
+    width: 100%;
+    padding: 0;
   }
 }
-@media (max-width: 900px) {
-  .teacher-switch .ant-btn {
-    padding-inline: 6px;
+@container (max-width: 340px) {
+  .teacher-switch .ant-btn[aria-pressed] {
+    justify-content: center;
+    padding-inline: 4px;
+    gap: 4px;
+  }
+}
+@container (max-width: 300px) {
+  .teacher-switch [aria-pressed] .ant-btn-icon {
+    display: none;
+  }
+  .teacher-switch {
     gap: 4px;
   }
 }
@@ -107,14 +149,8 @@
       margin-top: 24px;
     }
   }
-  .teacher-switch .ant-btn {
-    justify-content: center;
-  }
 }
 @media (max-width: 375px) {
-  .teacher-switch svg {
-    display: none;
-  }
   .debt-legend {
     font-size: 13px;
   }
