@@ -1,23 +1,24 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { api } from "@/api";
+import { useTeacherRetakePaths } from "@/components/teacher/useTeacherRetakePaths";
 import { useTeacherContext } from "@/components/teacher/useTeacherContext";
 import { RetakeAssignmentForm } from "./RetakeAssignmentForm";
 
-const home = "/teacher/retakes";
 export function TeacherRetakeAssignmentPage() {
   const { subjectId } = useParams();
   const { teacherId, disciplines, retakes, refresh } = useTeacherContext();
   const navigate = useNavigate();
+  const { home, subject, childSearch } = useTeacherRetakePaths();
   const [disciplineId, setDisciplineId] = useState(Number(subjectId) || disciplines[0]?.id);
-  const currentDiscipline = disciplines.find((d) => d.id === disciplineId);
+  const currentDiscipline = disciplines.find((d) => d.id === Number(subjectId));
   return (
     <RetakeAssignmentForm
       home={subjectId ? home : undefined}
       back={
         subjectId
           ? {
-              to: `${home}/${disciplineId}`,
+              to: subject,
               label: currentDiscipline?.name ?? "Дисциплина",
               ariaLabel: "К дисциплине",
             }
@@ -27,7 +28,7 @@ export function TeacherRetakeAssignmentPage() {
       onSubmit={async (data) => {
         const created = await api.teacher.createRetake(data);
         await refresh(created);
-        void navigate(`/teacher/retakes/${data.discipline_id}/${created.id}`, {
+        void navigate(`/teacher/retakes/${data.discipline_id}/${created.id}${childSearch}`, {
           replace: true,
         });
       }}

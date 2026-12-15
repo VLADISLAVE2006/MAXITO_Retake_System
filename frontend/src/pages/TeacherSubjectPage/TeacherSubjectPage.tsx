@@ -3,12 +3,21 @@ import { Link, useNavigate, useParams } from "react-router";
 import { Users } from "lucide-react";
 import { Button, Tag } from "antd";
 import type { TeacherRetakeRead } from "@/api";
+import { useTeacherRetakePaths } from "@/components/teacher/useTeacherRetakePaths";
 import { useTeacherContext } from "@/components/teacher/useTeacherContext";
 import { TeacherSubjectView } from "@/components/teacher/TeacherSubjectView";
 import { formatIsoDateRu } from "@/schedule";
 import "./TeacherSubjectPage.scss";
 
-function DateCard({ slot, previous = false }: { slot: TeacherRetakeRead; previous?: boolean }) {
+function DateCard({
+  slot,
+  search,
+  previous = false,
+}: {
+  search: string;
+  slot: TeacherRetakeRead;
+  previous?: boolean;
+}) {
   return (
     <section
       id={`${slot.date}-${slot.time_slot.para_number}`}
@@ -16,7 +25,7 @@ function DateCard({ slot, previous = false }: { slot: TeacherRetakeRead; previou
     >
       <div className="schedule-card-line">
         <h2>
-          <Link className="card-action" to={String(slot.id)}>
+          <Link className="card-action" to={slot.id + search}>
             {formatIsoDateRu(slot.date)}
           </Link>
         </h2>
@@ -38,6 +47,7 @@ export function TeacherSubjectPage() {
   const { subjectId } = useParams();
   const { disciplines, retakes } = useTeacherContext();
   const navigate = useNavigate();
+  const { childSearch } = useTeacherRetakePaths();
 
   const discipline = disciplines.find((d) => d.id === Number(subjectId));
   if (!discipline) return null;
@@ -48,17 +58,17 @@ export function TeacherSubjectPage() {
 
   return (
     <TeacherSubjectView discipline={discipline} retakes={disciplineRetakes}>
-      <Button type="primary" onClick={() => void navigate("new")}>
+      <Button type="primary" onClick={() => void navigate("new" + childSearch)}>
         + Добавить дату
       </Button>
       {upcoming.map((slot) => (
-        <DateCard key={slot.id} slot={slot} />
+        <DateCard search={childSearch} key={slot.id} slot={slot} />
       ))}
       {pastOrCancelled.length > 0 && (
         <>
           <p>Прошедшие и отменённые</p>
           {pastOrCancelled.map((slot) => (
-            <DateCard key={slot.id} slot={slot} previous />
+            <DateCard search={childSearch} key={slot.id} slot={slot} previous />
           ))}
         </>
       )}

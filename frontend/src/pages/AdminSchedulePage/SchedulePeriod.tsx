@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Flex, Input, Modal, Spin } from "antd";
+import { Alert, Button, DatePicker, Flex, Modal, Spin } from "antd";
+import dayjs from "dayjs";
+import "dayjs/locale/ru";
 import { CalendarRange } from "lucide-react";
 import { api, type SchedulePeriodUpdate } from "@/api";
 
@@ -70,28 +72,24 @@ function PeriodDialog({ close }: { close: () => void }) {
           пройти позже.
         </p>
         {!dates && !error && <Spin />}
-        {dates && (
-          <>
-            <label>
-              Начало периода
-              <Input
-                type="date"
+        {dates &&
+          (["start_date", "end_date"] as const).map((field) => (
+            <Flex key={field} vertical gap={6}>
+              <label htmlFor={field}>
+                {field === "start_date" ? "Начало периода" : "Конец периода"}
+              </label>
+              <DatePicker
+                id={field}
+                format="DD.MM.YYYY"
+                placeholder="ДД.ММ.ГГГГ"
                 disabled={saving}
-                value={dates.start_date}
-                onChange={(e) => setDates({ ...dates, start_date: e.target.value })}
+                value={dates[field] ? dayjs(dates[field]) : null}
+                onChange={(date) =>
+                  setDates({ ...dates, [field]: date?.format("YYYY-MM-DD") ?? "" })
+                }
               />
-            </label>
-            <label>
-              Конец периода
-              <Input
-                type="date"
-                disabled={saving}
-                value={dates.end_date}
-                onChange={(e) => setDates({ ...dates, end_date: e.target.value })}
-              />
-            </label>
-          </>
-        )}
+            </Flex>
+          ))}
         {invalid && <Alert type="warning" title="Конец периода не может быть раньше начала." />}
         {error && <Alert type="error" title={error} />}
       </Flex>

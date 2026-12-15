@@ -208,6 +208,36 @@ test("admin opens a single session and sees the saved room from PATCH", async (t
   await p.locator(".session-info").getByText("Б-222").waitFor();
 });
 
+for (const tab of ["sessions", "archive"]) {
+  test("teacher returns to " + tab + " from a retake", async (t) => {
+    const home = "/teacher/retakes?tab=" + tab;
+    const p = await open(t, "teacher", home, {
+      "GET profile": { id: 2 },
+      "GET disciplines": [discipline],
+      "GET retakes": [{ ...retake, elapsed: tab === "archive" }],
+      "GET schedule-period": { start_date: null, end_date: null },
+      "GET disciplines/1/debtors": [],
+      "GET disciplines/1/statistics": {},
+      "GET retakes/9/participants": [],
+    });
+    const card = p.locator(".teacher-list .card-action");
+    const back = p.locator(".page-back");
+    await card.click();
+    await back.waitFor();
+    await p.reload();
+    await back.click();
+    await p.waitForURL("**" + home);
+    await card.click();
+    await p.locator(".breadcrumb").getByRole("link", { name: discipline.name }).click();
+    await p.locator(".date-card .card-action").click();
+    await back.click();
+    await p.locator(".date-card").waitFor();
+    await p.locator(".breadcrumb").getByRole("link", { name: "Мои пересдачи" }).click();
+    await p.waitForURL("**" + home);
+    await card.waitFor();
+  });
+}
+
 test("teacher keeps the saved room when the list refresh fails", async (t) => {
   let saved = false;
   const session = { ...retake, can_edit: true, can_cancel: true, elapsed: false };
@@ -537,17 +567,28 @@ test("admin updates schedule formation dates and cannot save an inverted range",
   await edit.click();
   const start = p.getByLabel("Начало периода");
   const end = p.getByLabel("Конец периода");
-  await start.fill("2026-12-15");
-  await end.fill("2026-12-14");
+  await start.waitFor();
+  await p
+    .getByRole("dialog")
+    .evaluate((dialog) =>
+      Promise.allSettled(dialog.getAnimations().map((animation) => animation.finished)),
+    );
+  const pick = async (input, date) => {
+    await input.click();
+    await p.locator(`.ant-picker-dropdown:visible td[title="${date}"]`).click();
+    await p.locator(".ant-picker-dropdown:visible").waitFor({ state: "hidden" });
+  };
+  await pick(start, "2026-12-15");
+  await pick(end, "2026-12-14");
   const save = p.getByRole("button", { name: "Сохранить" });
   assert.ok(await save.isDisabled());
-  await end.fill("2026-12-19");
+  await pick(end, "2026-12-19");
   await save.click();
   await p.getByRole("dialog").waitFor({ state: "hidden" });
   assert.deepEqual(period, { start_date: "2026-12-15", end_date: "2026-12-19" });
   await edit.click();
-  assert.equal(await start.inputValue(), "2026-12-15");
-  assert.equal(await end.inputValue(), "2026-12-19");
+  assert.equal(await start.inputValue(), "15.12.2026");
+  assert.equal(await end.inputValue(), "19.12.2026");
 });
 
 test("tomorrow's slot must still be 24 hours away at submission", async (t) => {
