@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Alert, Button, Modal, Progress, Tag } from "antd";
 import type { AdminRetakeResult, TeacherRetakeRead } from "@/api";
 import { colors } from "@/assets/theme";
@@ -15,10 +14,6 @@ type Selected = AdminRetakeResult &
   Session &
   Pick<TeacherRetakeRead, "elapsed" | "can_cancel" | "can_edit" | "load_warning">;
 function SessionInfo({ slot, all }: { slot: Selected; all: Session[] }) {
-  const [open, setOpen] = useState(false);
-  const short = new Date(`${slot.date}T00:00:00Z`)
-    .toLocaleDateString("ru", { day: "numeric", month: "short", timeZone: "UTC" })
-    .replace(/\.$/, "");
   const isClosed = slot.status === "cancelled" || slot.elapsed;
 
   return (
@@ -59,23 +54,6 @@ function SessionInfo({ slot, all }: { slot: Selected; all: Session[] }) {
         size={["100%", 8]}
         strokeColor={slot.load_warning ? colors.blocked : colors.accent}
       />
-      <Button onClick={() => setOpen(true)}>Расписание на {short}</Button>
-      <Modal
-        title={`Расписание на ${formatIsoDateRu(slot.date)}`}
-        open={open}
-        footer={null}
-        onCancel={() => setOpen(false)}
-      >
-        {all
-          .filter((s) => s.date === slot.date && s.status === "scheduled")
-          .map((s) => (
-            <p className="schedule-card-line" key={s.id}>
-              <strong>{formatTimeSlot(s.time_slot)}</strong>
-              {s.discipline_name}
-              <span>{s.aud_number}</span>
-            </p>
-          ))}
-      </Modal>
     </section>
   );
 }

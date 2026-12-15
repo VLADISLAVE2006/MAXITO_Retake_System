@@ -40,12 +40,9 @@
     color: var(--text-light);
   }
   .ant-progress {
-    margin: 8px 0 16px;
+    margin: 8px 0 0;
     display: block;
     line-height: 1;
-  }
-  .ant-btn {
-    color: var(--accent-main);
   }
 }
 @media (min-width: 901px) {
