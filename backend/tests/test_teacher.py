@@ -37,10 +37,41 @@ def client(monkeypatch):
 def test_read(client):
     p='/api/v1/teacher'
     assert client.get(p+'/profile').json()['id']==1
-    assert [d['id'] for d in client.get(p+'/disciplines').json()]==[1]
+    assert client.get(p+'/disciplines').json() == [{'id': 1, 'name': 'Math', 'assessment_type': 'exam',
+        'debtors_count': 0, 'groups': [], 'upcoming_retakes': 0, 'registered_count': 0, 'projected_count': 0}]
     assert client.get(p+'/disciplines/1/debtors').json()==[]
     assert client.get(p+'/disciplines/1/statistics').json()['total_debts']==0
     assert client.get(p+'/disciplines/2/debtors').status_code==404
+
+
+def test_discipline_cards_include_groups_and_upcoming_counts(client):
+    from app.models import StudentGroup, Student, StudentDebt, Semester, DayRetake, Registration
+    with next_db() as db:
+        db.add_all([Role(id=2, code='student', name='Student'),
+                    User(id=2, role_id=2, full_name='Student', email='s@test.invalid'),
+                    User(id=3, role_id=1, full_name='Other teacher', email='other@test.invalid'),
+                    User(id=4, role_id=2, full_name='Second student', email='second@test.invalid'),
+                    StudentGroup(id=1, name='B'), StudentGroup(id=2, name='A'),
+                    Student(id=1, user_id=2, group_id=1), Student(id=2, user_id=4, group_id=2), Teacher(id=2, user_id=3),
+                    Semester(id=1, academic_year='2026/2027', course=1, semester=1),
+                    Semester(id=2, academic_year='2026/2027', course=1, semester=2),
+                    StudentDebt(id=1, student_id=1, discipline_id=1, semester_id=1, current_points=10, deadline=date(2027, 1, 1)),
+                    StudentDebt(id=2, student_id=1, discipline_id=1, semester_id=2, current_points=10, deadline=date(2027, 1, 1)),
+                    StudentDebt(id=3, student_id=2, discipline_id=1, semester_id=1, current_points=9, deadline=date(2026, 12, 1)),
+                    DayRetake(id=1, discipline_id=1, responsible_teacher_id=1, created_by=1, time_slot_id=1, date=date(2026, 12, 17), aud_number='A', projected_count=10, status='scheduled'),
+                    DayRetake(id=2, discipline_id=1, responsible_teacher_id=2, created_by=3, time_slot_id=1, date=date(2026, 12, 18), aud_number='A', projected_count=20, status='scheduled'),
+                    DayRetake(id=3, discipline_id=1, responsible_teacher_id=1, created_by=1, time_slot_id=1, date=date(2026, 12, 12), aud_number='A', projected_count=100, status='scheduled'),
+                    DayRetake(id=4, discipline_id=1, responsible_teacher_id=1, created_by=1, time_slot_id=1, date=date(2026, 12, 19), aud_number='A', projected_count=100, status='cancelled'),
+                    Registration(id=1, student_debt_id=1, day_retake_id=1, status='active'),
+                    Registration(id=2, student_debt_id=2, day_retake_id=2, status='active'),
+                    Registration(id=3, student_debt_id=1, day_retake_id=2, status='cancelled'),
+                    Registration(id=4, student_debt_id=3, day_retake_id=1, status='active')])
+        db.commit()
+    response = client.get('/api/v1/teacher/disciplines')
+    assert response.status_code == 200, response.text
+    assert response.json()[0] == {'id': 1, 'name': 'Math', 'assessment_type': 'exam', 'debtors_count': 2,
+                                   'groups': ['A', 'B'], 'upcoming_retakes': 2,
+                                   'registered_count': 3, 'projected_count': 30}
 
 
 def test_retake_auditorium_with_building(client):

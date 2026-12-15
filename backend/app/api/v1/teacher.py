@@ -50,8 +50,33 @@ def schedule_period(teacher: Teacher = Depends(teacher_profile), db: Session = D
 @router.get('/disciplines', response_model=list[DisciplineRead])
 def disciplines(teacher: Teacher = Depends(teacher_profile), db: Session = Depends(get_db)):
     counts = select(StudentDebt.discipline_id, func.count(func.distinct(StudentDebt.student_id)).label('n')).group_by(StudentDebt.discipline_id).subquery()
-    rows = db.execute(select(Discipline, func.coalesce(counts.c.n, 0)).outerjoin(counts, counts.c.discipline_id == Discipline.id).where(Discipline.id.in_(controlled(teacher))).order_by(Discipline.name, Discipline.id))
-    return [DisciplineRead(id=d.id, name=d.name, assessment_type=d.assessment_type, debtors_count=n) for d,n in rows]
+    registrations = (select(Registration.day_retake_id, func.count(Registration.id).label('n'))
+                     .where(Registration.status == RegistrationStatus.active)
+                     .group_by(Registration.day_retake_id).subquery())
+    retakes = (select(DayRetake.discipline_id, func.count(DayRetake.id).label('n'),
+                      func.sum(DayRetake.projected_count).label('projected'),
+                      func.sum(func.coalesce(registrations.c.n, 0)).label('registered'))
+               .join(TimeSlot, TimeSlot.id == DayRetake.time_slot_id)
+               .outerjoin(registrations, registrations.c.day_retake_id == DayRetake.id)
+               .where(DayRetake.status == RetakeStatus.scheduled, upcoming(now_moscow()))
+               .group_by(DayRetake.discipline_id).subquery())
+    rows = db.execute(select(Discipline, func.coalesce(counts.c.n, 0), func.coalesce(retakes.c.n, 0),
+                             func.coalesce(retakes.c.registered, 0), func.coalesce(retakes.c.projected, 0))
+                      .outerjoin(counts, counts.c.discipline_id == Discipline.id)
+                      .outerjoin(retakes, retakes.c.discipline_id == Discipline.id)
+                      .where(Discipline.id.in_(controlled(teacher))).order_by(Discipline.name, Discipline.id))
+    group_rows = db.execute(select(StudentDebt.discipline_id, StudentGroup.name)
+                            .join(Student, Student.id == StudentDebt.student_id)
+                            .join(StudentGroup, StudentGroup.id == Student.group_id)
+                            .where(StudentDebt.discipline_id.in_(controlled(teacher)))
+                            .distinct().order_by(StudentGroup.name))
+    groups = {}
+    for discipline_id, name in group_rows:
+        groups.setdefault(discipline_id, []).append(name)
+    return [DisciplineRead(id=d.id, name=d.name, assessment_type=d.assessment_type, debtors_count=n,
+                           groups=groups.get(d.id, []), upcoming_retakes=upcoming_count,
+                           registered_count=registered, projected_count=projected)
+            for d, n, upcoming_count, registered, projected in rows]
 
 def debtor_rows(db, discipline_id, now):
     active = (select(Registration.student_debt_id).join(DayRetake, DayRetake.id == Registration.day_retake_id)
