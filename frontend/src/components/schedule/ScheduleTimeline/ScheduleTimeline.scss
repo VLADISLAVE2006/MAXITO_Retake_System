@@ -7,11 +7,11 @@
 
 .lesson-row {
   display: grid;
-  gap: 8px;
+  gap: 12px;
 }
 
 .lesson-row.overlap {
-  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
 }
 
 .schedule-timeline > .date-nav {

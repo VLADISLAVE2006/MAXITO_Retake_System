@@ -1,5 +1,10 @@
 .schedule-details .planner-card .ant-card-body {
   padding: 16px;
+  font-size: 13px;
+}
+
+.schedule-details .ant-tag {
+  font-size: 12px;
 }
 
 .schedule-details h2 {
@@ -12,6 +17,14 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 12px;
+}
+
+.schedule-detail-controls .ant-btn {
+  font-size: 14px;
+}
+
+.schedule-date-actions .ant-btn {
+  font-size: inherit;
 }
 
 .schedule-detail-controls .ant-btn,
@@ -103,7 +116,6 @@
   align-items: center;
   gap: 6px;
   color: var(--text-strong);
-  font-size: 15px;
   font-weight: 650;
 }
 
@@ -113,7 +125,7 @@
 
 .schedule-date-confirmation h3 {
   margin: 20px 0 10px;
-  font-size: 16px;
+  font-size: inherit;
 }
 
 .schedule-date-actions {

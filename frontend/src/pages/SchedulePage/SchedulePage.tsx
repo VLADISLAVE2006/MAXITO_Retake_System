@@ -41,9 +41,6 @@ export function SchedulePage({
   const ready = phase === "draft" || phase === "applied";
   const entries = phase === "draft" ? draft : bookings;
   const slot = view.slot;
-  const unscheduled = courses.filter(
-    ({ id }) => selected.includes(id) && !entries.some((entry) => entry.course === id),
-  );
 
   function showSlot(next: Slot) {
     setView({ day: next.day, slot: next });
@@ -83,7 +80,6 @@ export function SchedulePage({
               entries={entries}
               bookings={bookings}
               canGenerate={selected.length > 0}
-              unscheduled={unscheduled.map(({ title }) => title)}
               onSelectSubjects={() => setPhase("select")}
               onGenerate={generate}
               onApply={() => {

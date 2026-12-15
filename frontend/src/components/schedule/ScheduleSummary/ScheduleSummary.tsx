@@ -8,7 +8,6 @@ interface ScheduleSummaryProps {
   entries: Slot[];
   bookings: Slot[];
   canGenerate: boolean;
-  unscheduled: string[];
   onSelectSubjects: () => void;
   onGenerate: () => void;
   onApply: () => void;
@@ -26,7 +25,6 @@ export function ScheduleSummary({
   entries,
   bookings,
   canGenerate,
-  unscheduled,
   onSelectSubjects,
   onGenerate,
   onApply,
@@ -127,11 +125,6 @@ export function ScheduleSummary({
           {applied
             ? "При пересчёте будет сформировано новое расписание. Текущие записи сохранятся до подтверждения."
             : "При применении система запишет вас на все выбранные пересдачи."}
-        </p>
-      )}
-      {draft && unscheduled.length > 0 && (
-        <p role="status" className="schedule-summary-caption">
-          Нет свободного времени для пересдачи: {unscheduled.join(", ")}.
         </p>
       )}
     </Card>
