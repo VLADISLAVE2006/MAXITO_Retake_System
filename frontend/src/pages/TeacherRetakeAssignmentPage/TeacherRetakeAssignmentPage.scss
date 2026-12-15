@@ -34,6 +34,9 @@
   form .ant-select {
     color: var(--text-strong);
   }
+  form .assignment-room {
+    font-size: 14px;
+  }
   form .ant-input,
   output {
     border: 1px solid var(--stroke-main);
@@ -43,16 +46,6 @@
     color: var(--text-strong);
     font-size: 14px;
     min-height: 52px;
-  }
-  .student-availability {
-    font-size: 13px;
-    line-height: 1.5;
-    color: var(--text-main);
-    summary {
-      cursor: pointer;
-      margin-top: 4px;
-      color: var(--accent-main);
-    }
   }
   .week-title {
     font-size: 16px;
