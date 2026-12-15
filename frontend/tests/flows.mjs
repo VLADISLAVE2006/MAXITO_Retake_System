@@ -239,11 +239,20 @@ test("student opens profile, checks notifications and logs out", async (t) => {
       },
     ],
   });
-  await p.getByRole("link", { name: "Тест" }).click();
+  await p.setViewportSize({ width: 1096, height: 800 });
+  await p.getByRole("banner").getByRole("link", { name: "Тест" }).waitFor();
+  await p.setViewportSize({ width: 1095, height: 800 });
+  const bar = p.getByRole("navigation", { name: "Разделы портала" });
+  await p.getByRole("banner").waitFor({ state: "hidden" });
+  assert.equal(await bar.getByRole("link").count(), 2);
+  assert.equal(await bar.locator('[aria-current="page"]').getAttribute("href"), "/retakes");
+  await bar.getByRole("link", { name: "Профиль" }).click();
   await p.getByText("ЭФБО-05-24").waitFor();
   await p.setViewportSize({ width: 360, height: 800 });
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await p.getByRole("link", { name: "Уведомления, есть непрочитанные" }).click();
+  const box = await bar.boundingBox();
+  assert.equal(box.y + box.height, 800);
+  await p.getByRole("link", { name: "Уведомления, есть непрочитанные", exact: true }).click();
   await p.getByRole("heading", { name: "Уведомления" }).waitFor();
   await p.getByRole("button", { name: "Назад" }).click();
   await p.getByRole("button", { name: "Выйти из аккаунта" }).click();
