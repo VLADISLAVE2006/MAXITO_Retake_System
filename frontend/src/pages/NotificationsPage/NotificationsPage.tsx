@@ -13,9 +13,9 @@ const dateLabel = new Intl.DateTimeFormat("ru-RU", {
   year: "numeric",
   timeZone: "Europe/Moscow",
 });
-export function NotificationsPage({ student }: { student: boolean }) {
+export function NotificationsPage() {
   const navigate = useNavigate();
-  const { items, error, pending, markRead, retry } = useNotifications(student);
+  const { items, error, pending, markRead, retry } = useNotifications();
   const today = moscowToday();
   const yesterday = addDaysIso(today, -1);
   const days = new Map<string, NotificationRead[]>();
@@ -47,7 +47,7 @@ export function NotificationsPage({ student }: { student: boolean }) {
             />
             <h1>Уведомления</h1>
           </Flex>
-          {student && items?.some((item) => !item.is_read) && (
+          {items?.some((item) => !item.is_read) && (
             <Button
               loading={pending === "all"}
               disabled={pending !== null}

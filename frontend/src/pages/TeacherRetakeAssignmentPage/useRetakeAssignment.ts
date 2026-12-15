@@ -4,12 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import {
   api,
   ApiError,
-  type TeacherRecommendationRead,
+  type SchedulePeriodRead,
   type AdminRetakeResult,
   type RetakeCreate,
   type RetakeRead,
 } from "@/api";
-import { addDaysIso, moscowToday } from "@/schedule";
+import { addDaysIso, hasDayNotice, moscowToday } from "@/schedule";
 import { useSession } from "@/api/sessionContext";
 export interface AssignmentOptions {
   disciplineId: number | undefined;
@@ -33,7 +33,7 @@ export function useRetakeAssignment({
   const { user, timeSlots } = useSession();
   const todayIso = moscowToday();
   const tomorrow = addDaysIso(todayIso, 1);
-  const [audNumber, setAudNumber] = useState(editing?.aud_number ?? "А-219");
+  const [audNumber, setAudNumber] = useState(editing?.aud_number ?? "");
   const [projectedCount, setProjectedCount] = useState(editing?.projected_count ?? 30);
   const [date, setDate] = useState(
     () =>
@@ -66,44 +66,90 @@ export function useRetakeAssignment({
     return ids;
   }, [myRetakes, date, events]);
 
-  const [results, setResults] = useState<Record<number, TeacherRecommendationRead | null>>({});
+  const [period, setPeriod] = useState<SchedulePeriodRead | null>();
+  const checkPeriod = user?.role === "teacher" && !editing;
+  useEffect(() => {
+    if (!checkPeriod) return;
+    const controller = new AbortController();
+    api.teacher
+      .schedulePeriod({ signal: controller.signal })
+      .then(setPeriod)
+      .catch(() => {
+        if (!controller.signal.aborted) setPeriod(null);
+      });
+    return () => controller.abort();
+  }, [checkPeriod]);
+  const periodActive =
+    !checkPeriod ||
+    !!(
+      period?.start_date &&
+      period.end_date &&
+      period.start_date <= todayIso &&
+      todayIso <= period.end_date
+    );
+
+  const [results, setResults] = useState<Record<number, number | null>>({});
   const showAvailability =
-    user?.role === "teacher" &&
-    !!teacherId &&
-    !calendar.loading &&
-    !calendar.failed &&
-    !!disciplineId &&
-    date >= tomorrow;
+    !!teacherId && !calendar.loading && !calendar.failed && !!disciplineId && date >= tomorrow;
   useEffect(() => {
     if (!showAvailability || !disciplineId) return;
     const controller = new AbortController();
     const { signal } = controller;
     setResults({});
-    for (const slot of timeSlots) {
-      if (occupiedSlotIds.has(slot.id)) continue;
-      void api.teacher
-        .recommendations({ discipline_id: disciplineId, date, time_slot_id: slot.id }, { signal })
-        .catch(() => null)
-        .then((result) => {
-          if (!signal.aborted) setResults((prev) => ({ ...prev, [slot.id]: result }));
-        });
-    }
+    const client = admin ? api.admin : api.teacher;
+    client
+      .availability(disciplineId, date, { signal })
+      .then((rows) => {
+        if (signal.aborted) return;
+        const bySlot = new Map(rows.map((row) => [row.time_slot_id, row.availability_percentage]));
+        setResults(
+          Object.fromEntries(timeSlots.map((slot) => [slot.id, bySlot.get(slot.id) ?? null])),
+        );
+      })
+      .catch((err) => {
+        if (signal.aborted) return;
+        const legacy = !admin && err instanceof ApiError && err.status === 404;
+        for (const slot of timeSlots) {
+          if (occupiedSlotIds.has(slot.id)) continue;
+          const update = (percent: number | null) => {
+            if (!signal.aborted) setResults((prev) => ({ ...prev, [slot.id]: percent }));
+          };
+          if (!legacy) update(null);
+          else
+            api.teacher
+              .recommendations(
+                { discipline_id: disciplineId, date, time_slot_id: slot.id },
+                { signal },
+              )
+              .then((row) => update(row.availability_percentage))
+              .catch(() => update(null));
+        }
+      });
     return () => controller.abort();
-  }, [showAvailability, disciplineId, date, timeSlots, occupiedSlotIds]);
+  }, [admin, showAvailability, disciplineId, date, timeSlots, occupiedSlotIds]);
 
+  const lateSlots = new Set(
+    timeSlots.filter((slot) => !hasDayNotice(date, slot.start_time)).map((slot) => slot.id),
+  );
   const canSubmit = !!(
+    periodActive &&
     !calendar.loading &&
     !calendar.failed &&
     selectedSlot &&
     teacherId &&
     disciplineId &&
     audNumber.trim() &&
+    !lateSlots.has(selectedSlot.id) &&
     !occupiedSlotIds.has(selectedSlot.id) &&
     date >= tomorrow &&
     !submitting
   );
   async function handleSubmit() {
     if (!canSubmit || !selectedSlot || !disciplineId) return;
+    if (!hasDayNotice(date, selectedSlot.start_time)) {
+      setError("До начала пары осталось меньше 24 часов. Выберите другое время.");
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -133,12 +179,21 @@ export function useRetakeAssignment({
     projectedCount,
     setProjectedCount,
     date,
-    setDate,
-    setTimeSlotId,
+    setDate: (next: string) => {
+      setError(null);
+      setDate(next);
+    },
+    setTimeSlotId: (id: number) => {
+      setError(null);
+      setTimeSlotId(id);
+    },
     submitting,
     error,
     tomorrow,
     selectedSlot,
+    period: checkPeriod ? period : undefined,
+    periodActive,
+    lateSlots,
     availability: showAvailability ? results : undefined,
     myRetakes,
     calendar: { ...calendar, events },

@@ -25,9 +25,7 @@ function subscribe(onChange: () => void) {
 
 function BottomBar({ retakesPath }: { retakesPath: string }) {
   const { pathname } = useLocation();
-  const student = retakesPath === "/retakes";
-  const showBadge = student && pathname !== "/notifications";
-  const unread = useUnreadNotifications(showBadge) && showBadge;
+  const unread = useUnreadNotifications(pathname !== "/notifications");
 
   return (
     <nav className="bottom-bar" aria-label="Разделы портала">

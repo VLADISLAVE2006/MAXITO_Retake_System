@@ -1,4 +1,5 @@
 import { formatTimeSlot } from "@/schedule";
+import { SchedulePeriod } from "./SchedulePeriod";
 import { ScheduleCalendar } from "./ScheduleCalendar";
 import { ScheduleEntry } from "./ScheduleEntry";
 import { useAdminSchedule } from "./useAdminSchedule";
@@ -62,6 +63,7 @@ export function AdminSchedulePage() {
             <ArrowLeft size={20} />
           </Link>
           <h1>{title}</h1>
+          <SchedulePeriod />
           <Button type="primary" loading={busy} onClick={download}>
             Экспортировать
           </Button>

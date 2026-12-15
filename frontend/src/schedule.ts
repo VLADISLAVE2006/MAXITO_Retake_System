@@ -61,3 +61,7 @@ export function formatTimeSlot(slot: TimeSlotRead): string {
 export function monday(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() - ((date.getDay() + 6) % 7));
 }
+
+export function hasDayNotice(date: string, startTime: string, now = Date.now()) {
+  return Date.parse(date + "T" + startTime + "+03:00") - now >= 24 * 60 * 60 * 1000;
+}

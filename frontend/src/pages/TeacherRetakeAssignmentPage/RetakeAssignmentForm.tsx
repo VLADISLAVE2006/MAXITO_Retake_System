@@ -9,7 +9,13 @@ import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { searchableFilterProps } from "@/components/retakes/RetakeStatusFilter/filterSelectProps";
 import { statusFilterTheme } from "@/assets/theme";
 import { ScheduleBreak } from "@/components/schedule/ScheduleBreak";
-import { formatTimeSlot, addDaysIso, weekDates, formatIsoDateRu } from "@/schedule";
+import {
+  formatTimeSlot,
+  addDaysIso,
+  weekDates,
+  formatIsoDateRu,
+  formatShortIsoDate,
+} from "@/schedule";
 import "@/components/schedule/LessonCard/LessonCard.scss";
 import "./TeacherRetakeAssignmentPage.scss";
 
@@ -41,6 +47,9 @@ export function RetakeAssignmentForm(props: Props) {
     tomorrow,
     selectedSlot,
     availability,
+    lateSlots,
+    period,
+    periodActive,
     myRetakes,
     calendar,
     occupiedSlotIds,
@@ -86,6 +95,25 @@ export function RetakeAssignmentForm(props: Props) {
         </div>
         {(loadError || error) && (
           <Alert type="error" title={loadError || error} showIcon style={{ marginBottom: 16 }} />
+        )}
+        {period !== undefined && (
+          <Alert
+            showIcon
+            type={periodActive ? "info" : "warning"}
+            title={
+              period === null
+                ? "Не удалось загрузить период формирования расписания. Обновите страницу."
+                : period.start_date && period.end_date
+                  ? (periodActive
+                      ? "Период формирования расписания"
+                      : "Назначение закрыто. Период формирования расписания") +
+                    " с " +
+                    formatShortIsoDate(period.start_date) +
+                    " по " +
+                    formatShortIsoDate(period.end_date)
+                  : "Администратор ещё не задал период формирования расписания."
+            }
+          />
         )}
         <div className="assignment">
           <ConfigProvider theme={statusFilterTheme}>
@@ -138,7 +166,9 @@ export function RetakeAssignmentForm(props: Props) {
                 Выбранное время
                 <output aria-live="polite">
                   {formatIsoDateRu(date)}{" "}
-                  {selectedSlot && !occupiedSlotIds.has(selectedSlot.id) ? (
+                  {selectedSlot &&
+                  !lateSlots.has(selectedSlot.id) &&
+                  !occupiedSlotIds.has(selectedSlot.id) ? (
                     <>
                       {selectedSlot.para_number} пара <small>{formatTimeSlot(selectedSlot)}</small>
                     </>
@@ -206,6 +236,7 @@ export function RetakeAssignmentForm(props: Props) {
                 timeSlots.map((slot, i) => {
                   const events = calendar.events.filter((e) => e.time_slot.id === slot.id);
                   const busy = occupiedSlotIds.has(slot.id);
+                  const late = lateSlots.has(slot.id);
                   return (
                     <Fragment key={slot.id}>
                       {i > 0 && (
@@ -215,6 +246,8 @@ export function RetakeAssignmentForm(props: Props) {
                         <span className="availability">
                           {busy ? (
                             <strong>Занято</strong>
+                          ) : late ? (
+                            <small>До начала меньше 24 часов</small>
                           ) : (
                             <>
                               <input
@@ -224,7 +257,7 @@ export function RetakeAssignmentForm(props: Props) {
                                 checked={selectedSlot?.id === slot.id}
                                 onChange={() => setTimeSlotId(slot.id)}
                               />
-                              {availability && <SlotAvailability result={availability[slot.id]} />}
+                              {availability && <SlotAvailability percent={availability[slot.id]} />}
                             </>
                           )}
                         </span>
@@ -243,9 +276,17 @@ export function RetakeAssignmentForm(props: Props) {
                               </span>
                             ))
                           ) : (
-                            <strong>{busy ? "Пересдача уже назначена" : "Свободная пара"}</strong>
+                            <strong>
+                              {busy
+                                ? "Пересдача уже назначена"
+                                : late
+                                  ? "Назначение недоступно"
+                                  : "Свободная пара"}
+                            </strong>
                           )}
-                          {events.length > 0 && !busy && <small>Можно назначить пересдачу</small>}
+                          {events.length > 0 && !busy && !late && (
+                            <small>Можно назначить пересдачу</small>
+                          )}
                         </span>
                       </label>
                     </Fragment>

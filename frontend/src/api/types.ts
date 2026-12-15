@@ -234,6 +234,10 @@ export interface ApplyRecommendations {
 export interface AppliedRecommendations {
   registrations: RegistrationRead[];
 }
+export interface SlotAvailabilityRead {
+  time_slot_id: number;
+  availability_percentage: number;
+}
 export interface TeacherRecommendationQuery {
   discipline_id: number;
   date: string;
