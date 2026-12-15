@@ -22,7 +22,7 @@ function addDaysIso(baseIso: string, offset: number): string {
 
 export function TeacherRetakeAssignmentPage() {
   const { subjectId } = useParams();
-  const { disciplines, retakes, refresh } = useTeacherContext();
+  const { teacherId, disciplines, retakes, refresh } = useTeacherContext();
   const { timeSlots } = useSession();
   const navigate = useNavigate();
 
@@ -48,8 +48,11 @@ export function TeacherRetakeAssignmentPage() {
   });
   const year = date.slice(0, 4);
 
+  const myRetakes = retakes.filter(
+    (r) => r.responsible_teacher_id === teacherId && r.status === "scheduled",
+  );
   const occupiedSlotIds = new Set(
-    retakes.filter((r) => r.date === date && r.status === "scheduled").map((r) => r.time_slot.id),
+    myRetakes.filter((r) => r.date === date).map((r) => r.time_slot.id),
   );
 
   async function handleSubmit() {
@@ -189,7 +192,7 @@ export function TeacherRetakeAssignmentPage() {
               {weekdays.map((name, i) => {
                 const n = week * 7 + i + 1;
                 const d = addDaysIso(todayIso, n);
-                const hasRetakes = retakes.some((r) => r.date === d && r.status === "scheduled");
+                const hasRetakes = myRetakes.some((r) => r.date === d);
                 return (
                   <button
                     key={name}

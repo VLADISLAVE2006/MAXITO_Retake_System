@@ -4,6 +4,7 @@ import { Navigate, Outlet, useOutletContext, useParams } from "react-router";
 import { ApiError, api, type DisciplineRead, type TeacherRetakeRead } from "@/api";
 
 export interface TeacherOutletContext {
+  teacherId: number | undefined;
   disciplines: DisciplineRead[];
   retakes: TeacherRetakeRead[];
   refresh: () => Promise<void>;
@@ -15,6 +16,7 @@ export function useTeacherContext(): TeacherOutletContext {
 
 export function TeacherRetakesLayout() {
   const { subjectId, sessionId } = useParams();
+  const [teacherId, setTeacherId] = useState<number>();
   const [disciplines, setDisciplines] = useState<DisciplineRead[]>([]);
   const [retakes, setRetakes] = useState<TeacherRetakeRead[]>([]);
   const [loading, setLoading] = useState(true);
@@ -23,10 +25,12 @@ export function TeacherRetakesLayout() {
   const refresh = useCallback(async () => {
     setError(null);
     try {
-      const [disciplineList, retakeList] = await Promise.all([
+      const [profile, disciplineList, retakeList] = await Promise.all([
+        api.teacher.profile(),
         api.teacher.disciplines(),
         api.teacher.retakes(),
       ]);
+      setTeacherId(profile.id);
       setDisciplines(disciplineList);
       setRetakes(retakeList);
     } catch (err) {
@@ -63,7 +67,7 @@ export function TeacherRetakesLayout() {
       )}
       <Outlet
         key={[subjectId, sessionId].join(":")}
-        context={{ disciplines, retakes, refresh } satisfies TeacherOutletContext}
+        context={{ teacherId, disciplines, retakes, refresh } satisfies TeacherOutletContext}
       />
     </>
   );
