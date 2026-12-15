@@ -1,5 +1,6 @@
 import { formatTimeSlot } from "./session";
 import type { DebtRead, RegistrationRead, RetakeRead, StudentStatistics } from "./types";
+import { assessmentLabels } from "./assessment";
 import type { Retake, RetakeStatus } from "@/retakes";
 import { formatShortIsoDate, type Slot } from "@/schedule";
 
@@ -19,8 +20,6 @@ export function retakeReadToSlot(retake: RetakeRead): Slot {
     occupied: retake.registered_count,
   };
 }
-
-const assessmentLabels = { exam: "ЭКЗ", credit: "ЗАЧ", coursework: "КУР" } as const;
 
 export function debtToRetake(debt: DebtRead, registration?: RegistrationRead): Retake {
   const status: RetakeStatus = !debt.eligible

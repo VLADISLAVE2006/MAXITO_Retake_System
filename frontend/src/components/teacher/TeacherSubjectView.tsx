@@ -12,6 +12,7 @@ import {
   type TeacherRetakeRead,
 } from "@/api";
 import { colors, statusFilterTheme } from "@/assets/theme";
+import { assessmentLabels } from "@/api/assessment";
 import { formatIsoDateRu } from "@/schedule";
 import "@/pages/SubjectPage/SubjectPage.scss";
 import "@/components/retakes/SubjectOverview/SubjectOverview.scss";
@@ -153,7 +154,7 @@ export function TeacherSubjectView({
               <Tag variant="solid" color={colors.booked}>
                 ОТКРЫТО
               </Tag>
-              <Tag variant="filled">{discipline.assessment_type === "exam" ? "ЭКЗ" : "ЗАЧ"}</Tag>
+              <Tag variant="filled">{assessmentLabels[discipline.assessment_type]}</Tag>
             </div>
             <h2>{discipline.name}</h2>
             {!loading && (
