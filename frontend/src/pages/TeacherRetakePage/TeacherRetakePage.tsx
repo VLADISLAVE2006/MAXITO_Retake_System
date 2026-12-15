@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
-import { Alert, Button, Input, Modal, Progress, Select, Space, Tag } from "antd";
-import { ApiError, api, type ReplacementTeacher, type TeacherRetakeRead } from "@/api";
+import { Alert, Button, Input, Modal, Progress, Select, Tag } from "antd";
+import { ApiError, api, type TeacherRetakeRead } from "@/api";
 import { formatTimeSlot, useSession } from "@/api/session";
 import { colors } from "@/assets/theme";
 import { useTeacherContext } from "@/components/teacher/TeacherRetakesLayout";
@@ -86,43 +86,13 @@ export function TeacherRetakePage() {
   const selected = disciplineRetakes.find((s) => s.id === Number(sessionId));
 
   const [editing, setEditing] = useState(false);
-  const [replacing, setReplacing] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editSlotId, setEditSlotId] = useState<number>();
-  const [teachers, setTeachers] = useState<ReplacementTeacher[]>([]);
-  const [replacementId, setReplacementId] = useState<number>();
 
   if (!discipline || !selected) {
     return <Navigate to={`/teacher/retakes/${subjectId}`} replace />;
-  }
-
-  async function openReplaceModal() {
-    setError(null);
-    setReplacing(true);
-    try {
-      const list = await api.teacher.replacementTeachers(discipline!.id);
-      setTeachers(list.filter((t) => t.id !== selected!.responsible_teacher_id));
-      setReplacementId(undefined);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Не удалось загрузить преподавателей");
-    }
-  }
-
-  async function handleReplace() {
-    if (!replacementId) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      await api.teacher.updateRetake(selected!.id, { responsible_teacher_id: replacementId });
-      await refresh();
-      setReplacing(false);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Не удалось заменить преподавателя");
-    } finally {
-      setSubmitting(false);
-    }
   }
 
   async function handleCancelRetake() {
@@ -143,31 +113,34 @@ export function TeacherRetakePage() {
   return (
     <>
       <TeacherSubjectView discipline={discipline} retakes={disciplineRetakes} selected={selected}>
-        <Space orientation="vertical" style={{ width: "100%" }} size="small">
-          {selected.can_edit && (
-            <Button
-              type="primary"
-              block
-              onClick={() => {
-                setEditSlotId(selected.time_slot.id);
-                setError(null);
-                setEditing(true);
-              }}
-            >
-              Изменить пересдачу
-            </Button>
-          )}
-          {selected.can_replace_teacher && (
-            <Button block onClick={() => void openReplaceModal()}>
-              Заменить преподавателя
-            </Button>
-          )}
-          {selected.can_cancel && (
-            <Button danger block onClick={() => setCancelling(true)}>
-              Отменить пересдачу
-            </Button>
-          )}
-        </Space>
+        {(selected.can_edit || selected.can_cancel) && (
+          <div className="session-actions">
+            {selected.can_edit && (
+              <Button
+                type="primary"
+                block
+                onClick={() => {
+                  setEditSlotId(selected.time_slot.id);
+                  setError(null);
+                  setEditing(true);
+                }}
+              >
+                Изменить пересдачу
+              </Button>
+            )}
+            {selected.can_cancel && (
+              <Button
+                className="session-cancel"
+                onClick={() => {
+                  setError(null);
+                  setCancelling(true);
+                }}
+              >
+                Отменить
+              </Button>
+            )}
+          </div>
+        )}
         <SessionInfo slot={selected} all={disciplineRetakes} />
       </TeacherSubjectView>
 
@@ -183,8 +156,10 @@ export function TeacherRetakePage() {
           onSubmit={(e) => {
             e.preventDefault();
             const data = new FormData(e.currentTarget);
-            const date = String(data.get("date") ?? "");
-            const audNumber = String(data.get("aud_number") ?? "").trim();
+            const date = data.get("date");
+            const room = data.get("aud_number");
+            if (typeof date !== "string" || typeof room !== "string") return;
+            const audNumber = room.trim();
             const projectedCount = Number(data.get("projected_count"));
             const timeSlotId = editSlotId ?? selected.time_slot.id;
             if (!date || !audNumber || !projectedCount) return;
@@ -242,25 +217,6 @@ export function TeacherRetakePage() {
             Сохранить
           </Button>
         </form>
-      </Modal>
-
-      <Modal
-        title="Заменить преподавателя"
-        open={replacing}
-        onCancel={() => setReplacing(false)}
-        okText="Заменить"
-        cancelText="Отмена"
-        okButtonProps={{ disabled: !replacementId, loading: submitting }}
-        onOk={() => void handleReplace()}
-      >
-        {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 12 }} />}
-        <Select
-          style={{ width: "100%" }}
-          placeholder="Выберите преподавателя"
-          value={replacementId}
-          onChange={setReplacementId}
-          options={teachers.map((t) => ({ value: t.id, label: t.full_name }))}
-        />
       </Modal>
 
       <Modal

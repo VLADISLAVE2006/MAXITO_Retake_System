@@ -104,6 +104,16 @@ export function TeacherSubjectView({
         points: d.current_points,
       }));
 
+  const participantDebts = new Set(
+    participants.filter((p) => p.status !== "cancelled").map((p) => p.debt_id),
+  );
+  const semesters = [
+    ...new Set(
+      debtors
+        .filter((d) => !participantDebts.size || participantDebts.has(d.debt_id))
+        .map((d) => d.semester),
+    ),
+  ].sort((a, b) => a - b);
   const groups = [...new Set(roster.map((s) => s.group))].sort();
   const visible = roster.filter(
     (s) =>
@@ -146,7 +156,15 @@ export function TeacherSubjectView({
               <Tag variant="filled">{discipline.assessment_type === "exam" ? "ЭКЗ" : "ЗАЧ"}</Tag>
             </div>
             <h2>{discipline.name}</h2>
-            <p>Должников: {stats?.total_debtors ?? discipline.debtors_count}</p>
+            {!loading && (
+              <p>
+                {semesters.length === 1
+                  ? `Семестр ${semesters[0]} из 2`
+                  : semesters.length
+                    ? `Семестры ${semesters.join(" и ")}`
+                    : "Семестр не указан"}
+              </p>
+            )}
           </div>
           <div className="course-groups">
             Учебные группы

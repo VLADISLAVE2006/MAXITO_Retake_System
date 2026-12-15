@@ -1,3 +1,18 @@
+.session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+
+  .ant-btn-primary {
+    flex: 2 1 200px;
+  }
+
+  .session-cancel {
+    flex: 1 1 96px;
+    color: var(--accent-main);
+    font-weight: 500;
+  }
+}
 .session-info {
   border: 1px solid var(--stroke-main);
   border-radius: 14px;
