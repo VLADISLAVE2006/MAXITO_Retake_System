@@ -76,6 +76,7 @@ export function AdminCreate({
         </div>
         {error && <Alert type="error" title={error} />}
         <RetakeAssignmentForm
+          admin
           initialDate={date}
           retakes={retakes}
           disciplines={subjects}

@@ -57,7 +57,11 @@ export function useSchedulePlanner(
             missing.map((c) => c.title).join(", ")
           : "",
       ];
-      const proposed = result.items.map((i) => retakeReadToSlot(i.retake, i.student_debt_id));
+      const proposed = result.items.map((i) => ({
+        ...retakeReadToSlot(i.retake, i.student_debt_id),
+        hasGap: i.has_gap,
+        conflictingDiscipline: i.conflicting_discipline_name,
+      }));
       if (!proposed.length) {
         setNotice(notes.join(" ").trim() || "Нет доступных дат");
         return;

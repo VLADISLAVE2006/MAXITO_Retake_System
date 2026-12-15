@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Alert, Button, Modal, Progress, Tag } from "antd";
 import type { AdminRetakeResult, TeacherRetakeRead } from "@/api";
 import { colors } from "@/assets/theme";
-import { EditRetakeModal } from "./EditRetakeModal";
+import { useNavigate, useLocation } from "react-router";
 import { useRetakeActions } from "./useRetakeActions";
 import { formatTimeSlot, formatIsoDateRu } from "@/schedule";
 import { shortName } from "@/utils/shortName";
@@ -12,10 +12,8 @@ type Session = Pick<AdminRetakeResult, "id" | "date" | "time_slot" | "aud_number
   discipline_name: string;
 };
 type Selected = AdminRetakeResult &
-  Session & { building?: string | null } & Pick<
-    TeacherRetakeRead,
-    "elapsed" | "can_cancel" | "can_edit" | "load_warning"
-  >;
+  Session &
+  Pick<TeacherRetakeRead, "elapsed" | "can_cancel" | "can_edit" | "load_warning">;
 function SessionInfo({ slot, all }: { slot: Selected; all: Session[] }) {
   const [open, setOpen] = useState(false);
   const short = new Date(`${slot.date}T00:00:00Z`)
@@ -47,10 +45,6 @@ function SessionInfo({ slot, all }: { slot: Selected; all: Session[] }) {
         </p>
         <p>
           Аудитория <strong>{slot.aud_number}</strong>
-        </p>
-
-        <p>
-          Корпус <strong>{slot.building || "—"}</strong>
         </p>
       </div>
       <div className="schedule-card-line">
@@ -99,30 +93,16 @@ export function RetakeSession({
   back: string;
   role: "admin" | "teacher";
 }) {
-  const {
-    editing,
-    setEditing,
-    cancelling,
-    setCancelling,
-    submitting,
-    error,
-    setError,
-    handleCancelRetake,
-    updateRetake,
-  } = useRetakeActions(selected, role, refresh, back);
+  const { cancelling, setCancelling, submitting, error, setError, handleCancelRetake } =
+    useRetakeActions(selected, role, refresh, back);
+  const navigate = useNavigate();
+  const { search } = useLocation();
   return (
     <>
       {(selected.can_edit || selected.can_cancel) && (
         <div className="session-actions">
           {selected.can_edit && (
-            <Button
-              type="primary"
-              block
-              onClick={() => {
-                setError(null);
-                setEditing(true);
-              }}
-            >
+            <Button type="primary" block onClick={() => void navigate("edit" + search)}>
               Изменить пересдачу
             </Button>
           )}
@@ -141,15 +121,6 @@ export function RetakeSession({
       )}
       <SessionInfo slot={selected} all={disciplineRetakes} />
 
-      {editing && (
-        <EditRetakeModal
-          selected={selected}
-          close={() => setEditing(false)}
-          submitting={submitting}
-          error={error}
-          updateRetake={updateRetake}
-        />
-      )}
       <Modal
         title="Отменить пересдачу?"
         open={cancelling}

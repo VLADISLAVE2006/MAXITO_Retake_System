@@ -1,14 +1,21 @@
 import { participantRow } from "@/components/retakes/StudentList/participantRow";
 import { useAdminSessionDetails } from "./useAdminSessionDetails";
-import { Alert, Spin, Breadcrumb, Button, Card, Tag } from "antd";
+import { Alert, Spin, Breadcrumb, Button, Card, Tag, Modal, Select } from "antd";
 import { ArrowLeft } from "lucide-react";
-import { Link, useParams, useLocation } from "react-router";
-import { api, type AdminRetakeResult, type AdminCalendarRetake as Entry } from "@/api";
+import { EditAssignmentPage } from "../TeacherRetakeAssignmentPage/EditAssignmentPage";
+import { Link, useParams, useLocation, useMatch } from "react-router";
+import {
+  api,
+  ApiError,
+  type ReplacementTeacher,
+  type AdminRetakeResult,
+  type AdminCalendarRetake as Entry,
+} from "@/api";
 import { assessmentLabels } from "@/api/assessment";
 import { useEffect, useState } from "react";
 import { StudentList } from "@/components/retakes/StudentList";
 import { colors } from "@/assets/theme";
-import { hasElapsed, formatIsoDateRu } from "@/schedule";
+import { formatIsoDateRu } from "@/schedule";
 import { shortName } from "@/utils/shortName";
 import { RetakeSession } from "@/components/retakes/RetakeSession";
 import "@/pages/SubjectPage/SubjectPage.scss";
@@ -30,6 +37,7 @@ export function AdminRetakePage() {
   );
 }
 function AdminSession({ id, initial, search }: { id: number; initial?: Entry; search: string }) {
+  const editing = useMatch("/admin/retakes/schedule/:sessionId/edit");
   const [entry, setEntry] = useState(initial);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -54,6 +62,16 @@ function AdminSession({ id, initial, search }: { id: number; initial?: Entry; se
       />
     );
   if (!entry) return <Spin />;
+  if (editing)
+    return (
+      <EditAssignmentPage
+        admin
+        entry={entry}
+        onSave={async (data) => {
+          await api.admin.updateRetake(id, data);
+        }}
+      />
+    );
   const query = new URLSearchParams(search);
   if (!query.has("date")) query.set("date", entry.date);
   return (
@@ -62,7 +80,21 @@ function AdminSession({ id, initial, search }: { id: number; initial?: Entry; se
       <SessionDetail
         entry={entry}
         search={"?" + query}
-        update={(updated) => setEntry({ ...entry, ...updated })}
+        update={async (updated) => {
+          setEntry({
+            ...entry,
+            ...updated,
+            can_edit: false,
+            can_cancel: false,
+            can_replace_teacher: false,
+          });
+          try {
+            setEntry(await api.admin.retake(id));
+            setFailed(false);
+          } catch {
+            setFailed(true);
+          }
+        }}
       />
     </>
   );
@@ -74,7 +106,7 @@ function SessionDetail({
 }: {
   entry: Entry;
   search: string;
-  update: (updated: AdminRetakeResult) => void;
+  update: (updated: AdminRetakeResult) => Promise<void>;
 }) {
   const { detail, participants } = useAdminSessionDetails(entry);
   const roster = (entry.registered_count ? (participants ?? []) : [])
@@ -93,16 +125,9 @@ function SessionDetail({
   ].sort(
     (a, b) => a.date.localeCompare(b.date) || a.time_slot.para_number - b.time_slot.para_number,
   );
-  const now = Date.now();
-  const editable =
-    entry.status === "scheduled" &&
-    Date.parse(entry.date + "T" + entry.time_slot.start_time + "+03:00") - now >= 86400000;
-  const elapsed = hasElapsed(entry, now);
+  const { elapsed } = entry;
   const selected = {
     ...entry,
-    elapsed,
-    can_edit: editable,
-    can_cancel: editable,
     load_warning: entry.registered_count >= entry.projected_count,
   };
   const title = formatIsoDateRu(entry.date);
@@ -132,7 +157,7 @@ function SessionDetail({
               <Tag variant="filled">{assessmentLabels[entry.assessment_type]}</Tag>
             </div>
             <h2>{entry.discipline_name}</h2>
-            <p>Семестр {detail?.semester ? detail.semester + " из 2" : "—"}</p>
+            <p>Семестры {detail?.semesters?.join(", ") || "—"}</p>
             <Button
               disabled={!detail?.sdo_url}
               href={detail?.sdo_url ?? undefined}
@@ -152,21 +177,30 @@ function SessionDetail({
             <p>
               Всего задолженностей <strong>{detail?.debts?.length ?? "—"}</strong>
             </p>
-            <p>
-              Закрыто задолженностей <strong>{detail?.closed_debts ?? "—"}</strong>
-            </p>
           </div>{" "}
         </Card>
         {detail === null && <Alert type="warning" title="Не удалось загрузить данные дисциплины" />}
         <div className="teacher-content session-content">
           <section className="teacher-dates">
+            {entry.can_edit && entry.edit_deadline && (
+              <p>
+                Изменение и отмена до{" "}
+                {new Date(entry.edit_deadline).toLocaleString("ru", {
+                  timeZone: "Europe/Moscow",
+                  dateStyle: "short",
+                  timeStyle: "short",
+                })}{" "}
+                мск
+              </p>
+            )}
+            {entry.can_replace_teacher && <ReplaceTeacher entry={entry} update={update} />}
             <RetakeSession
               key={entry.id}
               role="admin"
               selected={selected}
               disciplineRetakes={sessions}
               refresh={(updated) => {
-                if (updated?.status === "scheduled") update(updated);
+                if (updated?.status === "scheduled") return update(updated);
               }}
               back={back}
             />
@@ -184,6 +218,84 @@ function SessionDetail({
           />
         </div>
       </div>
+    </>
+  );
+}
+
+function ReplaceTeacher({
+  entry,
+  update,
+}: {
+  entry: Entry;
+  update: (updated: AdminRetakeResult) => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [teachers, setTeachers] = useState<ReplacementTeacher[]>();
+  const [teacher, setTeacher] = useState<number>();
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    api.admin
+      .disciplineTeachers(entry.discipline_id, { signal: controller.signal })
+      .then((rows) => setTeachers(rows.filter((t) => t.id !== entry.responsible_teacher_id)))
+      .catch(() => {
+        if (!controller.signal.aborted) setError("Не удалось загрузить список преподавателей");
+      });
+    return () => controller.abort();
+  }, [open, entry.discipline_id, entry.responsible_teacher_id]);
+  async function save() {
+    if (!teacher) return;
+    setSaving(true);
+    try {
+      const result = await api.admin.updateRetake(entry.id, { responsible_teacher_id: teacher });
+      setOpen(false);
+      await update(result);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Не удалось заменить преподавателя");
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <>
+      <Button
+        onClick={() => {
+          setOpen(true);
+          setTeachers(undefined);
+          setError("");
+          setTeacher(undefined);
+        }}
+      >
+        Заменить преподавателя
+      </Button>
+      <Modal
+        title="Замена преподавателя"
+        open={open}
+        onCancel={() => {
+          if (!saving) setOpen(false);
+        }}
+        onOk={save}
+        okText="Заменить"
+        cancelText="Отмена"
+        confirmLoading={saving}
+        okButtonProps={{ disabled: !teacher }}
+      >
+        <p>Сейчас назначен {entry.teacher_name}</p>
+        <Select
+          aria-label="Новый преподаватель"
+          style={{ width: "100%" }}
+          loading={!teachers && !error}
+          disabled={saving}
+          value={teacher}
+          onChange={setTeacher}
+          placeholder="Выберите преподавателя"
+          options={teachers?.map((t) => ({ label: t.full_name, value: t.id }))}
+          notFoundContent="Нет других преподавателей"
+        />
+        {error && <Alert type="error" title={error} />}
+      </Modal>
     </>
   );
 }
