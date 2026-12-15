@@ -1,14 +1,8 @@
+import { useTeacherSchedulePeriod } from "@/components/teacher/useTeacherSchedulePeriod";
 import { useCalendar } from "../useCalendar";
 import { useEffect, useMemo, useState } from "react";
 
-import {
-  api,
-  ApiError,
-  type SchedulePeriodRead,
-  type AdminRetakeResult,
-  type RetakeCreate,
-  type RetakeRead,
-} from "@/api";
+import { api, ApiError, type AdminRetakeResult, type RetakeCreate, type RetakeRead } from "@/api";
 import { addDaysIso, hasDayNotice, moscowToday } from "@/schedule";
 import { useSession } from "@/api/sessionContext";
 export interface AssignmentOptions {
@@ -66,27 +60,7 @@ export function useRetakeAssignment({
     return ids;
   }, [myRetakes, date, events]);
 
-  const [period, setPeriod] = useState<SchedulePeriodRead | null>();
-  const checkPeriod = user?.role === "teacher" && !editing;
-  useEffect(() => {
-    if (!checkPeriod) return;
-    const controller = new AbortController();
-    api.teacher
-      .schedulePeriod({ signal: controller.signal })
-      .then(setPeriod)
-      .catch(() => {
-        if (!controller.signal.aborted) setPeriod(null);
-      });
-    return () => controller.abort();
-  }, [checkPeriod]);
-  const periodActive =
-    !checkPeriod ||
-    !!(
-      period?.start_date &&
-      period.end_date &&
-      period.start_date <= todayIso &&
-      todayIso <= period.end_date
-    );
+  const { periodActive } = useTeacherSchedulePeriod(user?.role === "teacher" && !editing);
 
   const availabilityKey = [admin ? "admin" : "teacher", disciplineId, date].join("/");
   const [availability, setAvailability] = useState<{
@@ -188,8 +162,6 @@ export function useRetakeAssignment({
     error,
     tomorrow,
     selectedSlot,
-    period: checkPeriod ? period : undefined,
-    periodActive,
     lateSlots,
     availability: showAvailability ? results : undefined,
     myRetakes,

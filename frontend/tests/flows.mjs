@@ -394,7 +394,7 @@ test("teacher compares availability before selecting a free slot", async (t) => 
   const p = await open(
     t,
     "teacher",
-    "/teacher/retakes/new",
+    "/teacher/retakes",
     {
       "GET disciplines": [discipline],
       "GET profile": { id: 2 },
@@ -419,6 +419,8 @@ test("teacher compares availability before selecting a free slot", async (t) => 
     },
     slots,
   );
+  await p.getByText(/Назначение закрыто/).waitFor();
+  await p.getByRole("button", { name: /Добавить дату/ }).click();
   const cards = p.locator(".assignment-option");
   await cards.nth(0).getByText("80%").waitFor();
   await cards.nth(1).getByText("30%").waitFor();
@@ -427,7 +429,7 @@ test("teacher compares availability before selecting a free slot", async (t) => 
   await cards.nth(1).getByRole("radio").check();
   assert.ok(await cards.nth(1).getByRole("radio").isChecked());
   assert.deepEqual(requests, ["?discipline_id=1&date=2026-12-17"]);
-  await p.getByText(/Назначение закрыто/).waitFor();
+  assert.equal(await p.getByText(/Назначение закрыто/).count(), 0);
   await p.getByLabel("Аудитория").fill("102");
   assert.ok(await p.locator(".assignment button[type=submit]").isDisabled());
 });
@@ -437,7 +439,12 @@ for (const role of ["student", "teacher"]) {
     const p = await open(t, role, "/calendar", {
       ...(role === "student"
         ? student
-        : { "GET profile": { id: 2 }, "GET disciplines": [discipline], "GET retakes": [] }),
+        : {
+            "GET profile": { id: 2 },
+            "GET disciplines": [discipline],
+            "GET retakes": [],
+            "GET schedule-period": { start_date: null, end_date: null },
+          }),
       "GET notifications": [],
     });
     await p.waitForURL(role === "student" ? "**/retakes" : "**/teacher/retakes");

@@ -1,3 +1,4 @@
+import { SchedulePeriodNotice } from "@/components/teacher/SchedulePeriodNotice";
 import type { DisciplineRead } from "@/api";
 import { buildDashboard, type DashboardRetake } from "./dashboardUtils";
 import { useState } from "react";
@@ -109,6 +110,7 @@ export function RetakesDashboard({
             {adminSummary}
           </ul>
           <div className="schedule-action">
+            {!admin && <SchedulePeriodNotice />}
             <Button
               type="primary"
               size="large"

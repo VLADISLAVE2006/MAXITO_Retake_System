@@ -9,13 +9,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { searchableFilterProps } from "@/components/retakes/RetakeStatusFilter/filterSelectProps";
 import { statusFilterTheme } from "@/assets/theme";
 import { ScheduleBreak } from "@/components/schedule/ScheduleBreak";
-import {
-  formatTimeSlot,
-  addDaysIso,
-  weekDates,
-  formatIsoDateRu,
-  formatShortIsoDate,
-} from "@/schedule";
+import { formatTimeSlot, addDaysIso, weekDates, formatIsoDateRu } from "@/schedule";
 import "@/components/schedule/LessonCard/LessonCard.scss";
 import "./TeacherRetakeAssignmentPage.scss";
 
@@ -48,8 +42,6 @@ export function RetakeAssignmentForm(props: Props) {
     selectedSlot,
     availability,
     lateSlots,
-    period,
-    periodActive,
     myRetakes,
     calendar,
     occupiedSlotIds,
@@ -95,25 +87,6 @@ export function RetakeAssignmentForm(props: Props) {
         </div>
         {(loadError || error) && (
           <Alert type="error" title={loadError || error} showIcon style={{ marginBottom: 16 }} />
-        )}
-        {period !== undefined && (
-          <Alert
-            showIcon
-            type={periodActive ? "info" : "warning"}
-            title={
-              period === null
-                ? "Не удалось загрузить период формирования расписания. Обновите страницу."
-                : period.start_date && period.end_date
-                  ? (periodActive
-                      ? "Период формирования расписания"
-                      : "Назначение закрыто. Период формирования расписания") +
-                    " с " +
-                    formatShortIsoDate(period.start_date) +
-                    " по " +
-                    formatShortIsoDate(period.end_date)
-                  : "Администратор ещё не задал период формирования расписания."
-            }
-          />
         )}
         <div className="assignment">
           <ConfigProvider theme={statusFilterTheme}>

@@ -11,6 +11,10 @@
   .schedule-action {
     margin-top: 70px;
   }
+  .schedule-action .ant-alert {
+    margin-bottom: 16px;
+    text-align: left;
+  }
   .schedule-action .ant-btn {
     width: min(100%, 200px);
     min-height: 40px;
