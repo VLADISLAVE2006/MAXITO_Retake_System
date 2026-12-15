@@ -23,10 +23,43 @@ PEOPLE = [
 ]
 
 
+def seed_archived_retakes(db, today):
+    samples = [
+        ('anna.sokolova@example.invalid', 'Алгоритмы и структуры данных', 'teacher.orlov@example.invalid', 1, 28, 'ТЕСТ-АРХИВ-01 В-78'),
+        ('anna.sokolova@example.invalid', 'Базы данных для индустриальных задач', 'teacher.orlov@example.invalid', 2, 21, 'ТЕСТ-АРХИВ-02 В-78'),
+        ('polina.belova@example.invalid', 'Дискретная математика', 'teacher.belova@example.invalid', 3, 14, 'ТЕСТ-АРХИВ-03 В-78'),
+    ]
+    rooms = [item[5] for item in samples]
+    existing = set(db.scalars(select(DayRetake.aud_number).where(DayRetake.aud_number.in_(rooms))))
+    if existing == set(rooms):
+        return False
+    if existing:
+        raise ValueError('Some archive sample rooms already exist; no data was changed')
+    admin = db.scalar(select(User).where(User.email == 'admin@example.invalid'))
+    for student_email, name, teacher_email, number, days, room in samples:
+        debt = db.scalar(select(StudentDebt).join(Student, Student.id == StudentDebt.student_id)
+                         .join(User, User.id == Student.user_id)
+                         .join(Discipline, Discipline.id == StudentDebt.discipline_id)
+                         .where(User.email == student_email, Discipline.name == name))
+        instructor = db.scalar(select(Teacher).join(User, User.id == Teacher.user_id)
+                               .where(User.email == teacher_email))
+        slot = db.scalar(select(TimeSlot).where(TimeSlot.para_number == number))
+        if not all((admin, debt, instructor, slot)):
+            raise ValueError('Sample accounts, debts or time slots are missing')
+        retake = DayRetake(discipline_id=debt.discipline_id, responsible_teacher_id=instructor.id,
+                           created_by=admin.id, time_slot_id=slot.id, date=today - timedelta(days=days),
+                           aud_number=room, projected_count=15, status='scheduled')
+        db.add(retake)
+        db.flush()
+        db.add(Registration(student_debt_id=debt.id, day_retake_id=retake.id, status='archived'))
+    db.flush()
+    return True
+
+
 def seed_sample(db, today):
     existing = set(db.scalars(select(User.email).where(User.email.in_([p[0] for p in PEOPLE]))))
     if existing == {p[0] for p in PEOPLE}:
-        return False
+        return seed_archived_retakes(db, today)
     if existing:
         raise ValueError('A sample account already exists; no data was changed')
     if db.scalar(select(StudentGroup.id).where(StudentGroup.name.in_(['TEST-01-24', 'TEST-02-24']))):
@@ -95,6 +128,7 @@ def seed_sample(db, today):
     if db.get(SchedulePeriod, 1) is None:
         db.add(SchedulePeriod(id=1, start_date=today - timedelta(days=1), end_date=deadline))
     db.flush()
+    seed_archived_retakes(db, today)
     return True
 
 

@@ -32,7 +32,7 @@ def test_sample_seed_is_repeatable_and_keeps_existing_data():
         assert before[User] >= 6 and before[Registration] >= 1 and before[ScheduleLesson] >= 3
         assert verify_password(PASSWORD, db.scalar(select(User).where(User.email == 'anna.sokolova@example.invalid')).password_hash)
         assert db.get(SchedulePeriod, 1).start_date == date(2026, 1, 1)
-        assert min(db.scalars(select(DayRetake.date))) > date(2026, 12, 16)
+        assert any(day > date(2026, 12, 16) for day in db.scalars(select(DayRetake.date)))
     engine.dispose()
 
 
@@ -50,4 +50,28 @@ def test_sample_seed_does_not_overwrite_existing_accounts():
         with pytest.raises(ValueError, match='already exists'):
             seed_sample(db, date(2026, 12, 16))
         assert db.scalar(select(User.full_name)) == 'Existing'
+    engine.dispose()
+
+
+def test_archived_samples_are_past_and_do_not_replace_active_registrations():
+    from scripts.seed_sample import seed_sample
+
+    today = date(2026, 12, 16)
+    engine = create_engine('sqlite://')
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        db.add_all([Role(code=code, name=code) for code in ('student', 'teacher', 'admin')])
+        db.add_all([TimeSlot(para_number=i, start_time=time(i + 8), end_time=time(i + 8, 30))
+                    for i in range(1, 8)])
+        db.commit()
+        seed_sample(db, today)
+        db.commit()
+        archived = db.scalars(select(Registration).where(Registration.status == 'archived')).all()
+        assert len(archived) >= 3
+        assert all(db.get(DayRetake, item.day_retake_id).date < today for item in archived)
+        assert db.scalar(select(func.count()).select_from(Registration).where(Registration.status == 'active')) == 2
+        before = db.scalar(select(func.count()).select_from(DayRetake))
+        seed_sample(db, today)
+        db.commit()
+        assert db.scalar(select(func.count()).select_from(DayRetake)) == before
     engine.dispose()
