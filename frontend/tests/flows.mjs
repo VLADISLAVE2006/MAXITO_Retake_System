@@ -160,28 +160,20 @@ test("teacher can select Sunday without advancing the week", async (t) => {
     "GET profile": { id: 2 },
     "GET calendar": { events: [] },
     "GET retakes": [],
-    "GET recommendations": (_, url) =>
+    "GET schedule-period": { start_date: "2026-12-15", end_date: "2026-12-15" },
+    "GET availability": (_, url) =>
       url.searchParams.get("date") === "2026-12-20"
         ? { status: 503, json: {} }
-        : {
-            json: {
-              total_debtors: 10,
-              available_debtors: 8,
-              unavailable_debtors: 2,
-              availability_percentage: 80,
-              conflict_reasons: {
-                time_slot_conflict: 2,
-                exam_conflict: 1,
-                daily_limit_conflict: 0,
-              },
-            },
-          },
+        : { json: [{ time_slot_id: 7, availability_percentage: 80 }] },
   });
   await p.locator(".availability").getByText("80%").waitFor();
   assert.equal(await p.locator(".assignment form details").count(), 0);
   const days = p.locator(".week-days button");
   await days.last().click();
   await p.locator(".availability").getByText("Нет данных").waitFor();
+  assert.equal(await p.getByLabel("Аудитория").inputValue(), "");
+  assert.equal(await p.getByRole("spinbutton").inputValue(), "30");
+  await p.getByLabel("Аудитория").fill("101");
   assert.ok(await p.locator(".assignment button[type=submit]").isEnabled());
   assert.equal(await days.first().textContent(), "пн14");
   assert.equal(await days.last().getAttribute("aria-pressed"), "true");
@@ -191,6 +183,7 @@ test("teacher can select Sunday without advancing the week", async (t) => {
 test("admin opens a single session and sees the saved room from PATCH", async (t) => {
   let savedRoom = retake.aud_number;
   const p = await open(t, "admin", "/admin/retakes/schedule/9", {
+    "GET availability": [{ time_slot_id: 7, availability_percentage: 0 }],
     "GET teachers/2/calendar": {
       events: [{ ...retake, event_type: "retake", blocks_retake: true }],
     },
@@ -221,6 +214,7 @@ test("teacher keeps the saved room when the list refresh fails", async (t) => {
     "GET profile": { id: 2 },
     "GET disciplines": [discipline],
     "GET calendar": { events: [{ ...retake, event_type: "retake", blocks_retake: true }] },
+    "GET availability": () => ({ status: 404, json: {} }),
     "GET recommendations": {
       total_debtors: 1,
       available_debtors: 1,
@@ -308,6 +302,7 @@ test("admin assigns a retake from the schedule using the teacher calendar", asyn
     "GET disciplines": { disciplines: [discipline] },
     "GET disciplines/1/teachers": [{ id: 2, full_name: "Иванов" }],
     "GET retakes": [],
+    "GET availability": [{ time_slot_id: 7, availability_percentage: 67 }],
     "GET teachers/2/calendar": (_, url) => {
       const date = url.searchParams.get("date_from");
       assert.equal(date, url.searchParams.get("date_to"));
@@ -349,6 +344,7 @@ test("admin assigns a retake from the schedule using the teacher calendar", asyn
   assert.ok(await submit.isDisabled());
   await p.locator(".week-days button").last().click();
   await p.getByText("Практика · Алгебра").waitFor();
+  await p.locator(".availability").getByText("67%").waitFor();
   await p.getByLabel("Аудитория").fill("Б-203");
   await submit.click();
   await p.getByRole("heading", { name: "Расписание пересдач" }).waitFor();
@@ -380,22 +376,15 @@ test("teacher compares availability before selecting a free slot", async (t) => 
           { ...retake, id: 10, event_type: "lesson", time_slot: slots[2], blocks_retake: true },
         ],
       },
-      "GET recommendations": (_, url) => {
-        const id = Number(url.searchParams.get("time_slot_id"));
-        requests.push(id);
-        const available = id === 7 ? 8 : 3;
+      "GET schedule-period": { start_date: "2026-12-01", end_date: "2026-12-14" },
+      "GET availability": (_, url) => {
+        requests.push(url.search);
         return {
-          json: {
-            total_debtors: 10,
-            available_debtors: available,
-            unavailable_debtors: 10 - available,
-            availability_percentage: available * 10,
-            conflict_reasons: {
-              time_slot_conflict: 10 - available,
-              exam_conflict: 0,
-              daily_limit_conflict: 0,
-            },
-          },
+          json: [
+            { time_slot_id: 8, availability_percentage: 30 },
+            { time_slot_id: 7, availability_percentage: 80 },
+            { time_slot_id: 9, availability_percentage: 20 },
+          ],
         };
       },
     },
@@ -408,16 +397,16 @@ test("teacher compares availability before selecting a free slot", async (t) => 
   await cards.nth(2).getByText("Занято").waitFor();
   await cards.nth(1).getByRole("radio").check();
   assert.ok(await cards.nth(1).getByRole("radio").isChecked());
-  assert.deepEqual(
-    requests.sort((a, b) => a - b),
-    [7, 8],
-  );
+  assert.deepEqual(requests, ["?discipline_id=1&date=2026-12-17"]);
+  await p.getByText(/Назначение закрыто/).waitFor();
+  await p.getByLabel("Аудитория").fill("102");
+  assert.ok(await p.locator(".assignment button[type=submit]").isDisabled());
 });
 
 for (const role of ["student", "teacher"]) {
   test(role + " calendar preserves simultaneous events", async (t) => {
     const p = await open(t, role, "/calendar", {
-      ...(role === "student" ? { "GET notifications": [] } : {}),
+      "GET notifications": [],
       "GET calendar": (_, url) => {
         const date = "2026-12-15";
         assert.equal(url.searchParams.get("date_from"), "2026-11-30");
@@ -471,4 +460,101 @@ test("admin can replace a teacher independently of edit permission", async (t) =
   await p.getByText("Петров Павел", { exact: true }).click();
   await p.getByRole("button", { name: "Заменить", exact: true }).click();
   await p.locator(".session-info [title='Петров Павел']").waitFor();
+});
+
+test("teacher reads one notification and marks the rest as read", async (t) => {
+  const items = [1, 2].map((id) => ({
+    id,
+    created_at: "2026-12-15T11:00:00Z",
+    event_type: "retake_created",
+    is_read: false,
+    before: null,
+    after: { ...retake, ...slot },
+  }));
+  const p = await open(t, "teacher", "/profile", {
+    "GET notifications": (_, url) => ({
+      json: url.searchParams.has("unread_only") ? items.filter((item) => !item.is_read) : items,
+    }),
+    "PATCH notifications/1/read": () => {
+      items[0].is_read = true;
+      return { json: items[0] };
+    },
+    "POST notifications/read-all": () => {
+      items[1].is_read = true;
+      return { json: { updated_count: 1 } };
+    },
+  });
+  await p.setViewportSize({ width: 360, height: 800 });
+  await p.getByRole("link", { name: "Профиль, есть непрочитанные уведомления" }).waitFor();
+  await p.getByRole("link", { name: "Уведомления, есть непрочитанные", exact: true }).click();
+  await p.getByTitle("Отметить как прочитанное").first().click();
+  await p.locator("article.notification").waitFor();
+  await p.getByText("Прочитать все").click();
+  await p.locator("article.notification").nth(1).waitFor();
+  assert.ok(items.every((item) => item.is_read));
+  await p.getByRole("button", { name: "Назад" }).click();
+  await p.getByRole("link", { name: "Уведомления", exact: true }).waitFor();
+});
+
+test("admin updates schedule formation dates and cannot save an inverted range", async (t) => {
+  let period = { start_date: null, end_date: null };
+  const p = await open(t, "admin", "/admin/retakes/schedule", {
+    "GET retakes": [],
+    "GET schedule-period": () => ({ json: period }),
+    "PUT schedule-period": (req) => {
+      period = req.postDataJSON();
+      return { json: period };
+    },
+  });
+  await p.setViewportSize({ width: 360, height: 800 });
+  const edit = p.getByRole("button", { name: "Период формирования" });
+  await edit.click();
+  const start = p.getByLabel("Начало периода");
+  const end = p.getByLabel("Конец периода");
+  await start.fill("2026-12-15");
+  await end.fill("2026-12-14");
+  const save = p.getByRole("button", { name: "Сохранить" });
+  assert.ok(await save.isDisabled());
+  await end.fill("2026-12-19");
+  await save.click();
+  await p.getByRole("dialog").waitFor({ state: "hidden" });
+  assert.deepEqual(period, { start_date: "2026-12-15", end_date: "2026-12-19" });
+  await edit.click();
+  assert.equal(await start.inputValue(), "2026-12-15");
+  assert.equal(await end.inputValue(), "2026-12-19");
+});
+
+test("tomorrow's slot must still be 24 hours away at submission", async (t) => {
+  const p = await open(
+    t,
+    "teacher",
+    "/teacher/retakes/new",
+    {
+      "GET disciplines": [discipline],
+      "GET profile": { id: 2 },
+      "GET retakes": [],
+      "GET calendar": { events: [] },
+      "GET schedule-period": { start_date: "2026-12-15", end_date: "2026-12-16" },
+      "GET availability": [{ time_slot_id: 7, availability_percentage: 0 }],
+    },
+    [
+      { ...slot, start_time: "15:00:00" },
+      { ...slot, id: 6, para_number: 6, start_time: "14:59:59" },
+    ],
+  );
+  await p.locator(".week-days button").nth(2).click();
+  await p.getByText("До начала меньше 24 часов").waitFor();
+  await p.locator(".availability").getByText("0%").waitFor();
+  assert.equal(await p.getByRole("radio").count(), 1);
+  await p.getByLabel("Аудитория").fill("101");
+  const submit = p.getByRole("button", { name: "Назначить пересдачу" });
+  assert.ok(await submit.isEnabled());
+  await p.clock.setFixedTime(new Date("2026-12-15T12:00:01Z"));
+  await submit.click();
+  await p.getByText(/До начала пары осталось меньше/).waitFor();
+  assert.ok(await submit.isDisabled());
+  await p.locator(".week-days button").nth(3).click();
+  await p.getByRole("radio", { name: "7 пара" }).waitFor();
+  assert.equal(await p.getByText(/До начала пары осталось меньше/).count(), 0);
+  assert.ok(await submit.isEnabled());
 });

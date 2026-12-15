@@ -1,15 +1,12 @@
 import { Progress } from "antd";
-import type { TeacherRecommendationRead } from "@/api";
 
 interface AvailabilityProps {
-  result: TeacherRecommendationRead | null | undefined;
+  percent: number | null | undefined;
 }
 
-export function SlotAvailability({ result }: AvailabilityProps) {
-  if (result === undefined) return <small>Загрузка…</small>;
-  if (!result) return <small>Нет данных</small>;
-  if (!result.total_debtors) return <small>Нет студентов с допуском</small>;
-  const percent = result.availability_percentage;
+export function SlotAvailability({ percent }: AvailabilityProps) {
+  if (percent === undefined) return <small>Загрузка…</small>;
+  if (percent === null) return <small>Нет данных</small>;
   return (
     <>
       <strong>{percent.toLocaleString("ru")}%</strong>

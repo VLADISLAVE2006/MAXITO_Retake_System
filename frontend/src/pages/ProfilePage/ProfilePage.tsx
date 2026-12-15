@@ -20,8 +20,8 @@ function StudentDetails() {
   );
 }
 
-function NotificationLink({ student }: { student: boolean }) {
-  const unread = useUnreadNotifications(student);
+function NotificationLink() {
+  const unread = useUnreadNotifications();
   return (
     <Link
       className="profile-bell"
@@ -56,7 +56,7 @@ export function ProfilePage({ user }: { user: CurrentUserRead }) {
       <Flex vertical gap={16} className="account-page profile-page">
         <Flex align="center" justify="space-between">
           <h1>{title}</h1>
-          <NotificationLink student={student} />
+          <NotificationLink />
         </Flex>
         <Flex gap={16} align="center" className="profile-identity">
           <Avatar size={52} shape="square" aria-hidden>

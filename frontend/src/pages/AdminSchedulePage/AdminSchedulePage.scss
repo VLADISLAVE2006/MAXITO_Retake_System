@@ -16,8 +16,11 @@
     border-radius: 10px;
     box-shadow: none;
   }
-  .schedule-heading .ant-btn-primary {
+  .period-button {
     margin-left: auto;
+    margin-right: 8px;
+    height: 38px;
+    border-radius: 10px;
   }
 }
 .admin-columns {
@@ -190,6 +193,10 @@
     padding: 16px 12px;
     .schedule-heading h1 {
       font-size: 17px;
+    }
+    .period-button {
+      width: 100%;
+      margin: 8px 0 0;
     }
     .schedule-heading .ant-btn-primary {
       width: 100%;

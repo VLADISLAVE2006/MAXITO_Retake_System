@@ -1,5 +1,5 @@
 import { it, expect } from "vite-plus/test";
-import { addDaysIso, weekDates, moscowToday } from "./schedule";
+import { hasDayNotice, addDaysIso, weekDates, moscowToday } from "./schedule";
 it("keeps the selected Sunday in the Monday-based week across years", () => {
   expect(weekDates("2027-01-03")).toEqual([
     "2026-12-28",
@@ -14,3 +14,10 @@ it("keeps the selected Sunday in the Monday-based week across years", () => {
 });
 it("uses Moscow midnight", () =>
   expect(moscowToday(new Date("2026-12-31T21:05:00Z"))).toBe("2027-01-01"));
+
+it("accepts exactly 24 hours before a Moscow slot but no less", () => {
+  const now = Date.parse("2026-12-15T12:00:00Z");
+  expect(hasDayNotice("2026-12-16", "15:00:00", now)).toBe(true);
+  expect(hasDayNotice("2026-12-16", "15:00:00", now + 1)).toBe(false);
+  expect(hasDayNotice("2026-12-16", "14:59:59", now)).toBe(false);
+});

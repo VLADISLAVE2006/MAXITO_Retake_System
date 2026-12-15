@@ -99,10 +99,7 @@ function AppRoutes() {
               />
             )}
             <Route path="/profile" element={<ProfilePage user={user} />} />
-            <Route
-              path="/notifications"
-              element={<NotificationsPage student={user.role === "student"} />}
-            />
+            <Route path="/notifications" element={<NotificationsPage />} />
             <Route
               path="*"
               element={

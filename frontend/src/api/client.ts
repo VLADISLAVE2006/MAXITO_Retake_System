@@ -1,5 +1,6 @@
 import type {
   CalendarRead,
+  SlotAvailabilityRead,
   AdminCalendarQuery,
   AdminCalendarRetake,
   AdminDashboard,
@@ -161,6 +162,32 @@ function queryString(params: object) {
   return query.size ? "?" + query.toString() : "";
 }
 
+function notifications(role: "student" | "teacher") {
+  const path = `/${role}/notifications`;
+  return {
+    list: (params: { unread_only?: boolean } = {}, options?: RequestOptions) =>
+      request<NotificationRead[]>(path + queryString(params), options),
+    markRead: (id: number, options?: RequestOptions) =>
+      request<NotificationRead>(`${path}/${id}/read`, {
+        ...options,
+        method: "PATCH",
+      }),
+    markAllRead: (options?: RequestOptions) =>
+      request<{ updated_count: number }>(path + "/read-all", {
+        ...options,
+        method: "POST",
+      }),
+  };
+}
+
+function availability(role: "teacher" | "admin") {
+  return (discipline_id: number, date: string, options?: RequestOptions) =>
+    request<SlotAvailabilityRead[]>(
+      `/${role}/availability` + queryString({ discipline_id, date }),
+      options,
+    );
+}
+
 export const api = {
   timeSlots: {
     list: (options?: RequestOptions) => request<TimeSlotRead[]>("/time-slots", options),
@@ -193,20 +220,7 @@ export const api = {
       request<RecommendationRead>("/student/recommendations" + queryString(params), options),
     applyRecommendations: (data: ApplyRecommendations, options?: RequestOptions) =>
       jsonRequest<AppliedRecommendations>("/student/recommendations/apply", "POST", data, options),
-    notifications: {
-      list: (params: { unread_only?: boolean } = {}, options?: RequestOptions) =>
-        request<NotificationRead[]>("/student/notifications" + queryString(params), options),
-      markRead: (id: number, options?: RequestOptions) =>
-        request<NotificationRead>(`/student/notifications/${id}/read`, {
-          ...options,
-          method: "PATCH",
-        }),
-      markAllRead: (options?: RequestOptions) =>
-        request<{ updated_count: number }>("/student/notifications/read-all", {
-          ...options,
-          method: "POST",
-        }),
-    },
+    notifications: notifications("student"),
     profile: (options?: RequestOptions) => request<StudentProfile>("/student/profile", options),
     debts: (options?: RequestOptions) => request<DebtRead[]>("/student/debts", options),
     debt: (debtId: number, options?: RequestOptions) =>
@@ -235,6 +249,7 @@ export const api = {
   },
 
   admin: {
+    availability: availability("admin"),
     participants: (id: number, options?: RequestOptions) =>
       request<ParticipantRead[]>(`/admin/retakes/${id}/participants`, options),
     disciplines: (
@@ -264,6 +279,8 @@ export const api = {
   },
 
   teacher: {
+    notifications: notifications("teacher"),
+    availability: availability("teacher"),
     schedulePeriod: (options?: RequestOptions) =>
       request<SchedulePeriodRead>("/teacher/schedule-period", options),
     recommendations: (params: TeacherRecommendationQuery, options?: RequestOptions) =>
