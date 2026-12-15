@@ -58,14 +58,6 @@
   cursor: pointer;
 }
 
-.lesson-card h3 button:hover {
-  color: var(--accent-main);
-}
-
-.lesson-card h3 button:focus-visible {
-  outline: 2px solid var(--accent-main);
-}
-
 .lesson-card .lesson-footer {
   margin-top: auto;
   border-top: 1px solid var(--stroke-main);
