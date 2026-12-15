@@ -130,10 +130,11 @@ test("expired debts cannot be selected and archived credits do not link to activ
     "GET registrations": [{ ...registration, status: "archived" }],
   });
   await p.getByText("Архив пересдач").click();
-  const modal = p.getByRole("dialog");
-  await modal.getByText("ЗАЧ").waitFor();
-  assert.equal(await modal.getByRole("link").count(), 0);
-  await modal.getByText("Закрыть", { exact: true }).click();
+  const list = p.getByRole("region", { name: "Список пересдач" });
+  await list.getByText("ЗАЧ").waitFor();
+  assert.equal(await list.getByRole("link").count(), 0);
+  await list.getByRole("button", { name: "Текущие пересдачи" }).click();
+  await list.getByRole("link", { name: discipline.name }).waitFor();
   await p.getByText("Сформировать расписание").click();
   await p.getByText("Выбрать предметы").click();
   assert.equal(
@@ -274,6 +275,34 @@ test("student opens profile, checks notifications and logs out", async (t) => {
   await p.getByText("Вход в сервис пересдач").waitFor();
 });
 
+test("archive replaces upcoming sessions with archive cards", async (t) => {
+  const p = await open(t, "admin", "/admin/retakes?tab=sessions", {
+    "GET disciplines": { disciplines: [discipline], statistics: {} },
+    "GET retakes": [
+      { ...retake, elapsed: false },
+      {
+        ...retake,
+        id: 10,
+        date: "2026-01-01",
+        elapsed: true,
+        groups: [{ id: 1, name: "АААА-01-24" }],
+        registered_count: 5,
+      },
+    ],
+  });
+  await p.getByText("А-207").waitFor();
+  const archive = p.getByRole("button", { name: "Архив пересдач" });
+  await archive.click();
+  const card = p.locator(".teacher-list .retake-card");
+  await card.getByText("АРХИВ").waitFor();
+  assert.equal(await archive.getAttribute("aria-pressed"), "true");
+  assert.equal(await p.getByText("А-207").count(), 0);
+  assert.match(await card.textContent(), /ЗАЧ.*Алгебра.*АААА-01-24.*5\/5/);
+  await p.getByRole("button", { name: "Пересдачи", exact: true }).click();
+  await p.getByText("А-207").waitFor();
+  assert.equal(await p.getByText("АРХИВ").count(), 0);
+});
+
 test("admin returns from the schedule to the selected tab", async (t) => {
   const p = await open(t, "admin", "/admin/retakes", {
     "GET disciplines": { disciplines: [], statistics: {} },
@@ -365,7 +394,7 @@ test("teacher compares availability before selecting a free slot", async (t) => 
   const p = await open(
     t,
     "teacher",
-    "/teacher/retakes/new",
+    "/teacher/retakes",
     {
       "GET disciplines": [discipline],
       "GET profile": { id: 2 },
@@ -390,6 +419,8 @@ test("teacher compares availability before selecting a free slot", async (t) => 
     },
     slots,
   );
+  await p.getByText(/Назначение закрыто/).waitFor();
+  await p.getByRole("button", { name: /Добавить дату/ }).click();
   const cards = p.locator(".assignment-option");
   await cards.nth(0).getByText("80%").waitFor();
   await cards.nth(1).getByText("30%").waitFor();
@@ -398,7 +429,7 @@ test("teacher compares availability before selecting a free slot", async (t) => 
   await cards.nth(1).getByRole("radio").check();
   assert.ok(await cards.nth(1).getByRole("radio").isChecked());
   assert.deepEqual(requests, ["?discipline_id=1&date=2026-12-17"]);
-  await p.getByText(/Назначение закрыто/).waitFor();
+  assert.equal(await p.getByText(/Назначение закрыто/).count(), 0);
   await p.getByLabel("Аудитория").fill("102");
   assert.ok(await p.locator(".assignment button[type=submit]").isDisabled());
 });
@@ -408,7 +439,12 @@ for (const role of ["student", "teacher"]) {
     const p = await open(t, role, "/calendar", {
       ...(role === "student"
         ? student
-        : { "GET profile": { id: 2 }, "GET disciplines": [discipline], "GET retakes": [] }),
+        : {
+            "GET profile": { id: 2 },
+            "GET disciplines": [discipline],
+            "GET retakes": [],
+            "GET schedule-period": { start_date: null, end_date: null },
+          }),
       "GET notifications": [],
     });
     await p.waitForURL(role === "student" ? "**/retakes" : "**/teacher/retakes");

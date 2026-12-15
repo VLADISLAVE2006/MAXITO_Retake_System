@@ -1,7 +1,7 @@
 import { colors } from "./assets/theme";
 
 export const retakeStatuses = {
-  closed: { label: "Архив", badge: "Архив", color: colors.accent },
+  closed: { label: "Архив", badge: "Архив", color: "#707070" },
   blocked: {
     label: "Не набран порог",
     badge: "Не набран порог",

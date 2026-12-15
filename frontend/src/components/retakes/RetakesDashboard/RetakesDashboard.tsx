@@ -1,15 +1,16 @@
+import { SchedulePeriodNotice } from "@/components/teacher/SchedulePeriodNotice";
 import type { DisciplineRead } from "@/api";
 import { buildDashboard, type DashboardRetake } from "./dashboardUtils";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { Breadcrumb, Button, Card, Empty, Modal, Tag } from "antd";
+import { Breadcrumb, Button, Card, Empty, Tag } from "antd";
 import { Archive, CalendarCheck, Library, Users } from "lucide-react";
 import { colors } from "@/assets/theme";
 import { StatusFilter } from "@/components/retakes/RetakeStatusFilter";
 import { SummaryRow } from "@/components/retakes/RetakeSummary/RetakeSummary";
 
 import { assessmentLabels } from "@/api/assessment";
-import { formatTimeSlot, formatIsoDateRu } from "@/schedule";
+import { formatTimeSlot } from "@/schedule";
 import "@/components/retakes/RetakeCard/RetakeCard.scss";
 import "./Dashboard.scss";
 import "./RetakesDashboard.scss";
@@ -44,10 +45,12 @@ export function RetakesDashboard({
   actionPath: string;
 }) {
   const admin = role === "admin";
-  const [archiveOpen, setArchiveOpen] = useState(false);
   const [filter, setFilter] = useState<DisciplineFilter>("all");
   const [params, setParams] = useSearchParams();
-  const sessionsVisible = params.get("tab") === "sessions";
+  const tab = params.get("tab");
+  const sessionsVisible = tab === "sessions";
+  const archive = tab === "archive";
+  const disciplinesVisible = !sessionsVisible && !archive;
   const navigate = useNavigate();
 
   const {
@@ -65,6 +68,22 @@ export function RetakesDashboard({
       : filter === "booked"
         ? withDates
         : disciplines.filter((item) => item.upcoming_retakes === 0);
+  const cards = archive
+    ? elapsedRetakes.map((session) => {
+        const discipline = disciplineById.get(session.discipline_id);
+        return {
+          id: session.id,
+          name: session.discipline_name,
+          groups: session.groups?.length
+            ? session.groups.map((group) => group.name)
+            : discipline?.groups,
+          assessment_type: session.assessment_type ?? discipline?.assessment_type,
+          registered_count: session.registered_count,
+          projected_count: session.projected_count,
+          session,
+        };
+      })
+    : visibleDisciplines;
   return (
     <>
       <Breadcrumb
@@ -91,6 +110,7 @@ export function RetakesDashboard({
             {adminSummary}
           </ul>
           <div className="schedule-action">
+            {!admin && <SchedulePeriodNotice />}
             <Button
               type="primary"
               size="large"
@@ -106,7 +126,7 @@ export function RetakesDashboard({
             <div className="teacher-switch">
               <Button
                 icon={<Library size={16} />}
-                aria-pressed={!sessionsVisible}
+                aria-pressed={disciplinesVisible}
                 onClick={() => setParams({})}
               >
                 Дисциплины
@@ -122,10 +142,11 @@ export function RetakesDashboard({
                 aria-label="Архив пересдач"
                 title="Архив пересдач"
                 icon={<Archive size={14} />}
-                onClick={() => setArchiveOpen(true)}
+                aria-pressed={archive}
+                onClick={() => setParams({ tab: "archive" })}
               />
             </div>{" "}
-            {!sessionsVisible && (
+            {disciplinesVisible && (
               <StatusFilter<DisciplineFilter>
                 label="Статус дисциплины"
                 value={filter}
@@ -138,27 +159,6 @@ export function RetakesDashboard({
               />
             )}
           </div>
-          <Modal
-            title="Архив пересдач"
-            open={archiveOpen}
-            onCancel={() => setArchiveOpen(false)}
-            footer={null}
-          >
-            {elapsedRetakes.length ? (
-              <ul className="teacher-archive">
-                {elapsedRetakes.map((item) => (
-                  <li key={item.id}>
-                    <Link to={sessionPath(item)}>
-                      {formatIsoDateRu(item.date)} · {formatTimeSlot(item.time_slot)} ·{" "}
-                      {item.discipline_name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Нет прошедших пересдач" />
-            )}
-          </Modal>
           {sessionsVisible ? (
             sessionDays.length ? (
               sessionDays.map(({ iso, date, entries }) => (
@@ -203,21 +203,26 @@ export function RetakesDashboard({
             ) : (
               <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Нет назначенных пересдач" />
             )
-          ) : visibleDisciplines.length === 0 ? (
+          ) : cards.length === 0 ? (
             <Empty
               image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description="Нет дисциплин по выбранному статусу"
+              description={
+                archive ? "Нет прошедших пересдач" : "Нет дисциплин по выбранному статусу"
+              }
             />
           ) : (
-            visibleDisciplines.map((item) => {
-              const count = item.upcoming_retakes;
-              const next = admin ? upcomingByDiscipline.get(item.id)?.[0] : undefined;
-              const [status, color] = count
-                ? ["Запись", colors.booked]
-                : ["Нет дат", colors.blocked];
-              const typeLabel = assessmentLabels[item.assessment_type];
+            cards.map((item) => {
+              const session = "session" in item ? item.session : undefined;
+              const count = "upcoming_retakes" in item ? item.upcoming_retakes : 0;
+              const next = admin && !session ? upcomingByDiscipline.get(item.id)?.[0] : undefined;
+              const [status, color] = session
+                ? ["АРХИВ", "#707070"]
+                : count
+                  ? ["Запись", colors.booked]
+                  : ["Нет дат", colors.blocked];
+              const typeLabel = item.assessment_type ? assessmentLabels[item.assessment_type] : "—";
               return (
-                <Card key={item.id} className="retake-card booked">
+                <Card key={item.id} className={session ? "retake-card" : "retake-card booked"}>
                   <div className="schedule-card-line retake-details">
                     <div className="card-row retake-badges">
                       <Tag variant="solid" color={color}>
@@ -227,12 +232,15 @@ export function RetakesDashboard({
                         {typeLabel}
                       </Tag>
                     </div>
-                    <span>Пересдач назначено: {count}</span>
+                    {!session && <span>Пересдач назначено: {count}</span>}
                   </div>
                   <h2>
                     <Link
                       className="card-action"
-                      to={disciplinePath(item.id, next)}
+                      to={session ? sessionPath(session) : disciplinePath(item.id, next)}
+                      title={
+                        session && [session.date, formatTimeSlot(session.time_slot)].join(" · ")
+                      }
                       state={admin ? { disciplineName: item.name } : undefined}
                     >
                       {item.name}

@@ -1,6 +1,10 @@
-import type { DisciplineRead, AdminRetakeResult } from "@/api";
+import type { DisciplineRead, AdminRetakeResult, AdminCalendarRetake } from "@/api";
 import { groupByDiscipline, formatIsoDateRu } from "@/schedule";
-export type DashboardRetake = AdminRetakeResult & { discipline_name: string; elapsed: boolean };
+export type DashboardRetake = AdminRetakeResult &
+  Partial<Pick<AdminCalendarRetake, "groups" | "assessment_type">> & {
+    discipline_name: string;
+    elapsed: boolean;
+  };
 export function buildDashboard(disciplineList: DisciplineRead[], retakes: DashboardRetake[]) {
   const disciplineById = new Map(disciplineList.map((d) => [d.id, d]));
   const scheduledRetakes = retakes.filter((r) => r.status === "scheduled");

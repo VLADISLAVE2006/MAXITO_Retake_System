@@ -11,6 +11,10 @@
   .schedule-action {
     margin-top: 70px;
   }
+  .schedule-action .ant-alert {
+    margin-bottom: 16px;
+    text-align: left;
+  }
   .schedule-action .ant-btn {
     width: min(100%, 200px);
     min-height: 40px;
@@ -70,17 +74,9 @@
   gap: 24px;
   grid-template-columns: minmax(0, 1fr);
 }
-.teacher-toolbar,
-.teacher-archive {
+.teacher-toolbar {
   display: grid;
   gap: 8px;
-}
-.teacher-archive {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.teacher-toolbar {
   container-type: inline-size;
   grid-template-columns: minmax(0, 1fr);
 
@@ -103,7 +99,7 @@
     background: var(--tag-grey);
     padding-inline: 12px;
   }
-  [aria-pressed] {
+  & > [aria-pressed]:not(.ant-btn-icon-only) {
     justify-content: start;
   }
   [aria-pressed="true"] {
@@ -122,7 +118,7 @@
   }
 }
 @container (max-width: 300px) {
-  .teacher-switch [aria-pressed] .ant-btn-icon {
+  .teacher-switch .ant-btn:not(.ant-btn-icon-only) .ant-btn-icon {
     display: none;
   }
   .teacher-switch {
