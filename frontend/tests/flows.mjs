@@ -130,10 +130,11 @@ test("expired debts cannot be selected and archived credits do not link to activ
     "GET registrations": [{ ...registration, status: "archived" }],
   });
   await p.getByText("Архив пересдач").click();
-  const modal = p.getByRole("dialog");
-  await modal.getByText("ЗАЧ").waitFor();
-  assert.equal(await modal.getByRole("link").count(), 0);
-  await modal.getByText("Закрыть", { exact: true }).click();
+  const list = p.getByRole("region", { name: "Список пересдач" });
+  await list.getByText("ЗАЧ").waitFor();
+  assert.equal(await list.getByRole("link").count(), 0);
+  await list.getByRole("button", { name: "Текущие пересдачи" }).click();
+  await list.getByRole("link", { name: discipline.name }).waitFor();
   await p.getByText("Сформировать расписание").click();
   await p.getByText("Выбрать предметы").click();
   assert.equal(
@@ -272,6 +273,34 @@ test("student opens profile, checks notifications and logs out", async (t) => {
   await p.getByRole("button", { name: "Назад" }).click();
   await p.getByRole("button", { name: "Выйти из аккаунта" }).click();
   await p.getByText("Вход в сервис пересдач").waitFor();
+});
+
+test("archive replaces upcoming sessions with archive cards", async (t) => {
+  const p = await open(t, "admin", "/admin/retakes?tab=sessions", {
+    "GET disciplines": { disciplines: [discipline], statistics: {} },
+    "GET retakes": [
+      { ...retake, elapsed: false },
+      {
+        ...retake,
+        id: 10,
+        date: "2026-01-01",
+        elapsed: true,
+        groups: [{ id: 1, name: "АААА-01-24" }],
+        registered_count: 5,
+      },
+    ],
+  });
+  await p.getByText("А-207").waitFor();
+  const archive = p.getByRole("button", { name: "Архив пересдач" });
+  await archive.click();
+  const card = p.locator(".teacher-list .retake-card");
+  await card.getByText("АРХИВ").waitFor();
+  assert.equal(await archive.getAttribute("aria-pressed"), "true");
+  assert.equal(await p.getByText("А-207").count(), 0);
+  assert.match(await card.textContent(), /ЗАЧ.*Алгебра.*АААА-01-24.*5\/5/);
+  await p.getByRole("button", { name: "Пересдачи", exact: true }).click();
+  await p.getByText("А-207").waitFor();
+  assert.equal(await p.getByText("АРХИВ").count(), 0);
 });
 
 test("admin returns from the schedule to the selected tab", async (t) => {
