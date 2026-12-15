@@ -32,6 +32,11 @@ export const lessonTime = (period: number) => (periods[period] ?? ["", ""]).join
 export const dateLabel = (day: number) => `${day} декабря`;
 export const shortDate = (day: number) => `${day}.12`;
 
+export function shortName(name: string) {
+  const [surname, ...rest] = name.trim().split(/\s+/);
+  return [surname, ...rest.map((part) => part[0] + ".")].join(" ");
+}
+
 export function formatIsoDateRu(isoDate: string): string {
   const [year, month, day] = isoDate.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("ru", {
