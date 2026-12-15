@@ -117,3 +117,15 @@ a.card-action:focus-visible::after {
   outline: 2px solid var(--accent-main);
   outline-offset: 2px;
 }
+
+.account-page {
+  background: var(--background-main);
+  border-radius: 10px;
+  padding: clamp(16px, 3vw, 24px);
+  min-height: calc(100dvh - 154px);
+  overflow-wrap: anywhere;
+  h1 {
+    font-size: 20px;
+    font-weight: 600;
+  }
+}

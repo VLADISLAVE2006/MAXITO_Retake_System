@@ -1,0 +1,63 @@
+.profile-page {
+  h2 {
+    font-size: 16px;
+    font-weight: 500;
+  }
+  .ant-avatar {
+    flex: none;
+    color: var(--text-muted);
+    background: var(--background-darker);
+    border-radius: 16px;
+  }
+  .ant-card,
+  .ant-btn-dangerous {
+    border-radius: 16px;
+    box-shadow: 0 2px 5px #0000000d;
+  }
+  .ant-card-body {
+    padding: 16px;
+  }
+  .ant-btn-dangerous {
+    height: 52px;
+    justify-content: flex-start;
+    border-color: #eee;
+    gap: 12px;
+  }
+}
+.profile-identity {
+  margin-top: 12px;
+}
+.profile-details {
+  .ant-card-body,
+  .ant-typography {
+    font-weight: 500;
+  }
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+  svg {
+    color: var(--accent-main);
+    flex: none;
+  }
+  .ant-typography {
+    margin-inline-start: auto;
+  }
+}
+.profile-bell {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #d9d9d9;
+  border-radius: 7px;
+  box-shadow: 0 2px 0 #00000005;
+  svg {
+    display: block;
+  }
+  &:hover {
+    border-color: var(--accent-main);
+    svg {
+      color: var(--accent-main);
+    }
+  }
+}

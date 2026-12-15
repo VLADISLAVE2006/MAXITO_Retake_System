@@ -9,6 +9,12 @@ import { Navigate, Route, Routes, useLocation } from "react-router";
 import { PortalHeader } from "../components/layout/PortalHeader";
 import { appTheme } from "../assets/theme";
 import "./App.scss";
+const NotificationsPage = lazy(() =>
+  import("@/pages/NotificationsPage").then((m) => ({ default: m.NotificationsPage })),
+);
+const ProfilePage = lazy(() =>
+  import("@/pages/ProfilePage").then((m) => ({ default: m.ProfilePage })),
+);
 const LoginPage = lazy(() => import("@/pages/LoginPage").then((m) => ({ default: m.LoginPage })));
 const StudentRoutes = lazy(() => import("./StudentRoutes"));
 const AdminRetakesPage = lazy(() =>
@@ -40,7 +46,7 @@ const TeacherRetakePage = lazy(() =>
   import("@/pages/TeacherRetakePage").then((m) => ({ default: m.TeacherRetakePage })),
 );
 function AppRoutes() {
-  const { user, loading, login, logout } = useSession();
+  const { user, loading, login } = useSession();
   const { pathname } = useLocation();
 
   useEffect(() => {
@@ -81,31 +87,45 @@ function AppRoutes() {
       <PortalHeader
         retakesPath={user.role === "student" ? "/retakes" : "/" + user.role + "/retakes"}
         student={user.full_name}
-        onLogout={logout}
       />
       <main className="page shell">
         <Suspense fallback={<Spin size="large" />}>
-          {user.role === "admin" ? (
-            <Routes>
-              <Route path="/admin/retakes" element={<AdminRetakesPage />} />
-              <Route path="/admin/retakes/schedule/:sessionId" element={<AdminRetakePage />} />
-              <Route path="/admin/retakes/schedule" element={<AdminSchedulePage />} />
-              <Route path="*" element={<Navigate to="/admin/retakes" replace />} />
-            </Routes>
-          ) : isTeacher ? (
-            <Routes>
-              <Route path="/teacher/retakes" element={<TeacherRetakesLayout />}>
-                <Route index element={<TeacherRetakesPage />} />
-                <Route path="new" element={<TeacherRetakeAssignmentPage />} />
-                <Route path=":subjectId" element={<TeacherSubjectPage />} />
-                <Route path=":subjectId/new" element={<TeacherRetakeAssignmentPage />} />
-                <Route path=":subjectId/:sessionId" element={<TeacherRetakePage />} />
-              </Route>
-              <Route path="*" element={<Navigate to="/teacher/retakes" replace />} />
-            </Routes>
-          ) : (
-            <StudentRoutes />
-          )}
+          <Routes>
+            <Route path="/profile" element={<ProfilePage user={user} />} />
+            <Route
+              path="/notifications"
+              element={<NotificationsPage student={user.role === "student"} />}
+            />
+            <Route
+              path="*"
+              element={
+                user.role === "admin" ? (
+                  <Routes>
+                    <Route path="/admin/retakes" element={<AdminRetakesPage />} />
+                    <Route
+                      path="/admin/retakes/schedule/:sessionId"
+                      element={<AdminRetakePage />}
+                    />
+                    <Route path="/admin/retakes/schedule" element={<AdminSchedulePage />} />
+                    <Route path="*" element={<Navigate to="/admin/retakes" replace />} />
+                  </Routes>
+                ) : isTeacher ? (
+                  <Routes>
+                    <Route path="/teacher/retakes" element={<TeacherRetakesLayout />}>
+                      <Route index element={<TeacherRetakesPage />} />
+                      <Route path="new" element={<TeacherRetakeAssignmentPage />} />
+                      <Route path=":subjectId" element={<TeacherSubjectPage />} />
+                      <Route path=":subjectId/new" element={<TeacherRetakeAssignmentPage />} />
+                      <Route path=":subjectId/:sessionId" element={<TeacherRetakePage />} />
+                    </Route>
+                    <Route path="*" element={<Navigate to="/teacher/retakes" replace />} />
+                  </Routes>
+                ) : (
+                  <StudentRoutes />
+                )
+              }
+            />
+          </Routes>
         </Suspense>
       </main>
     </>

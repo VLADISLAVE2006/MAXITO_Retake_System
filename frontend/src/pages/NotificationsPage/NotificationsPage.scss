@@ -1,0 +1,57 @@
+.notifications {
+  h2 {
+    font-size: 14px;
+    line-height: 24px;
+    color: var(--text-light);
+    font-weight: 400;
+  }
+  .ant-btn-icon-only {
+    margin-inline-start: -6px;
+  }
+}
+.notification {
+  display: block;
+  position: relative;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 16px;
+  background: var(--background-main);
+  border: 1px solid var(--stroke-main);
+  border-radius: 8px;
+  text-align: left;
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--text-light);
+  strong {
+    color: var(--text-strong);
+    font-weight: 600;
+  }
+  span {
+    display: block;
+  }
+  time {
+    float: right;
+    margin-left: 12px;
+    font-size: 12px;
+  }
+}
+button.notification {
+  cursor: pointer;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #ff4d4f;
+  }
+  &:focus-visible {
+    border-color: var(--accent-main);
+  }
+  &:disabled {
+    cursor: progress;
+  }
+}

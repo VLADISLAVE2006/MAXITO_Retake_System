@@ -223,3 +223,29 @@ test("teacher keeps the saved room when the list refresh fails", async (t) => {
   await p.getByText("Обновление недоступно").waitFor();
   assert.match(await p.locator(".session-info").innerText(), /Б-222/);
 });
+
+test("student opens profile, checks notifications and logs out", async (t) => {
+  const p = await open(t, "student", "/retakes", {
+    ...student,
+    "GET profile": { group_name: "ЭФБО-05-24" },
+    "GET notifications": [
+      {
+        id: 1,
+        created_at: "2026-12-14T12:00:00Z",
+        event_type: "retake_created",
+        is_read: false,
+        before: null,
+        after: { ...retake, ...slot },
+      },
+    ],
+  });
+  await p.getByRole("link", { name: "Тест" }).click();
+  await p.getByText("ЭФБО-05-24").waitFor();
+  await p.setViewportSize({ width: 360, height: 800 });
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await p.getByRole("link", { name: "Уведомления, есть непрочитанные" }).click();
+  await p.getByRole("heading", { name: "Уведомления" }).waitFor();
+  await p.getByRole("button", { name: "Назад" }).click();
+  await p.getByRole("button", { name: "Выйти из аккаунта" }).click();
+  await p.getByText("Вход в сервис пересдач").waitFor();
+});

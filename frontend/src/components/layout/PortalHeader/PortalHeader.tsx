@@ -1,4 +1,6 @@
-import { BookMarked, GraduationCap, LayoutGrid, LogOut, UserRound } from "lucide-react";
+import { theme } from "antd";
+import type { CSSProperties } from "react";
+import { BookMarked, GraduationCap, LayoutGrid, UserRound } from "lucide-react";
 import { NavLink } from "react-router";
 import crest from "@/assets/mirea-crest.png";
 import "./PortalHeader.scss";
@@ -9,15 +11,8 @@ const sections = [
   { label: "Мои пересдачи", Icon: GraduationCap, to: "/retakes" },
 ];
 
-export function PortalHeader({
-  student,
-  retakesPath,
-  onLogout,
-}: {
-  student?: string;
-  retakesPath?: string;
-  onLogout?: () => void;
-}) {
+export function PortalHeader({ student, retakesPath }: { student?: string; retakesPath?: string }) {
+  const { token } = theme.useToken();
   return (
     <header className="portal-header">
       <div className="shell header-layout">
@@ -49,21 +44,14 @@ export function PortalHeader({
           })}
         </nav>
         {student && (
-          <div className="profile">
+          <NavLink
+            className="profile"
+            to="/profile"
+            style={{ "--profile-link-hover": token.colorLinkHover } as CSSProperties}
+          >
             <UserRound size={14} aria-hidden="true" />
             <span>{student}</span>
-            {onLogout && (
-              <button
-                type="button"
-                className="logout-button"
-                onClick={onLogout}
-                title="Выйти"
-                aria-label="Выйти"
-              >
-                <LogOut size={14} aria-hidden="true" />
-              </button>
-            )}
-          </div>
+          </NavLink>
         )}
       </div>
     </header>
