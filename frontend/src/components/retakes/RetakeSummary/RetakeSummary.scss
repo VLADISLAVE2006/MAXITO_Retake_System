@@ -18,12 +18,13 @@
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 6px;
+  font-size: 15px;
   font-weight: 500;
 }
 
 .summary-label span:last-child {
   color: var(--text-main);
-  font-size: 14px;
+  font-size: 13px;
   padding-inline-end: 8px;
   white-space: nowrap;
 }
@@ -54,6 +55,10 @@
   font-weight: 600;
   white-space: normal;
   box-shadow: none;
+}
+
+.schedule-action .generate-schedule {
+  font-size: 15px;
 }
 
 .schedule-action p {

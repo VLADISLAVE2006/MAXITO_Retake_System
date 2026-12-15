@@ -43,6 +43,12 @@
   color: var(--text-main);
 }
 
+.retake-details time,
+.retake-card h2,
+.retake-room {
+  color: var(--text-strong);
+}
+
 .retake-details time {
   font-size: 12px;
   white-space: pre;
@@ -62,6 +68,14 @@
 
 .booked .retake-footer {
   border-color: var(--stroke-main);
+}
+
+.retake-room {
+  font-weight: 500;
+}
+
+.booked .teacher {
+  color: var(--text-light);
 }
 
 .teacher {

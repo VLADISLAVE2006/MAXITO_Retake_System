@@ -1,13 +1,12 @@
-import { BookMarked, GraduationCap, LayoutGrid, LogOut, Map, UserRound } from "lucide-react";
+import { BookMarked, GraduationCap, LayoutGrid, LogOut, UserRound } from "lucide-react";
 import { NavLink } from "react-router";
 import crest from "@/assets/mirea-crest.png";
 import "./PortalHeader.scss";
 
 const sections = [
   { label: "Мои занятия", Icon: BookMarked },
-  { label: "Мои пересдачи", Icon: GraduationCap, to: "/retakes" },
   { label: "Сервисы", Icon: LayoutGrid },
-  { label: "Карта", Icon: Map },
+  { label: "Мои пересдачи", Icon: GraduationCap, to: "/retakes" },
 ];
 
 export function PortalHeader({

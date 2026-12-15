@@ -26,7 +26,7 @@ export function RetakeCard({ entry }: { entry: Retake }) {
         </Link>
       </h2>
       <div className="retake-footer">
-        {slot && <span>{slot.room}</span>}
+        {slot && <span className="retake-room">{slot.room}</span>}
         <span className="teacher">{teacher}</span>
       </div>
     </Card>

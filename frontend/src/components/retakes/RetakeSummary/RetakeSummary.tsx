@@ -19,7 +19,7 @@ export function RetakeSummary({ counts, onSchedule }: RetakeSummaryProps) {
         })}
       </ul>
       <div className="schedule-action">
-        <Button type="primary" size="large" onClick={onSchedule}>
+        <Button className="generate-schedule" type="primary" size="large" onClick={onSchedule}>
           Сформировать расписание
         </Button>
         <p>Подбор удобного графика пересдач</p>
