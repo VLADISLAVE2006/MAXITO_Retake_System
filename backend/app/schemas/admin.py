@@ -1,5 +1,5 @@
 from typing import Literal
-from datetime import date
+from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
@@ -22,6 +22,9 @@ class AdminStatistics(BaseModel):
     total_disciplines: int
     scheduled_disciplines: int
     unscheduled_disciplines: int
+    booked_debts: int
+    unbooked_debts: int
+    blocked_debts: int
     total_students: int
     upcoming_retakes: int
 
@@ -72,6 +75,11 @@ class AdminCalendarRetake(AdminRetakeResult):
     discipline_name: str
     assessment_type: AssessmentType
     groups: list[AdminGroup]
+    elapsed: bool
+    can_edit: bool
+    can_cancel: bool
+    can_replace_teacher: bool
+    edit_deadline: datetime
 
 
 class AdminDisciplineDetail(BaseModel):
@@ -80,5 +88,7 @@ class AdminDisciplineDetail(BaseModel):
     assessment_type: AssessmentType
     groups: list[str]
     debtors_count: int
+    semesters: list[int]
+    sdo_url: str | None
     debts: list[AdminDebt]
     retakes: list[AdminRetake]

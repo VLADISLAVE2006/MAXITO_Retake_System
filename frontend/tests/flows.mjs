@@ -25,6 +25,7 @@ const debt = {
 };
 const retake = {
   id: 9,
+  responsible_teacher_id: 2,
   discipline_id: 1,
   discipline_name: discipline.name,
   assessment_type: "credit",
@@ -157,6 +158,7 @@ test("teacher can select Sunday without advancing the week", async (t) => {
   const p = await open(t, "teacher", "/teacher/retakes/new", {
     "GET disciplines": [discipline],
     "GET profile": { id: 2 },
+    "GET calendar": { events: [] },
     "GET retakes": [],
     "GET recommendations": (_, url) =>
       url.searchParams.get("date") === "2026-12-20"
@@ -187,15 +189,27 @@ test("teacher can select Sunday without advancing the week", async (t) => {
   assert.equal(await days.last().textContent(), "вс27");
 });
 test("admin opens a single session and sees the saved room from PATCH", async (t) => {
+  let savedRoom = retake.aud_number;
   const p = await open(t, "admin", "/admin/retakes/schedule/9", {
-    "GET retakes/9": retake,
+    "GET teachers/2/calendar": {
+      events: [{ ...retake, event_type: "retake", blocks_retake: true }],
+    },
+    "GET retakes/9": () => ({
+      json: { ...retake, can_edit: true, can_cancel: true, aud_number: savedRoom },
+    }),
     "GET disciplines/1": { ...discipline, debts: [], retakes: [retake] },
     "PATCH retakes/9": (req) => ({
-      json: { ...retake, aud_number: req.postDataJSON().aud_number },
+      json: { ...retake, aud_number: (savedRoom = req.postDataJSON().aud_number) },
     }),
   });
   await p.getByText("Изменить пересдачу", { exact: true }).click();
-  await p.locator("[name=aud_number]").fill("Б-222");
+  await p.getByRole("heading", { name: "Назначение пересдачи" }).waitFor();
+  assert.match(new URL(p.url()).pathname, /\/9\/edit$/);
+  assert.equal(await p.getByLabel("Аудитория").inputValue(), retake.aud_number);
+  assert.equal(await p.getByRole("spinbutton").inputValue(), "5");
+  await p.getByRole("radio", { name: "7 пара" }).waitFor();
+  assert.ok(await p.getByRole("radio", { name: "7 пара" }).isChecked());
+  await p.getByLabel("Аудитория").fill("Б-222");
   await p.getByText("Сохранить", { exact: true }).click();
   await p.locator(".session-info").getByText("Б-222").waitFor();
 });
@@ -206,6 +220,13 @@ test("teacher keeps the saved room when the list refresh fails", async (t) => {
   const p = await open(t, "teacher", "/teacher/retakes/1/9", {
     "GET profile": { id: 2 },
     "GET disciplines": [discipline],
+    "GET calendar": { events: [{ ...retake, event_type: "retake", blocks_retake: true }] },
+    "GET recommendations": {
+      total_debtors: 1,
+      available_debtors: 1,
+      availability_percentage: 100,
+      conflict_reasons: {},
+    },
     "GET retakes": () =>
       saved ? { status: 500, json: { detail: "Обновление недоступно" } } : { json: [session] },
     "GET disciplines/1/debtors": [],
@@ -217,7 +238,13 @@ test("teacher keeps the saved room when the list refresh fails", async (t) => {
     },
   });
   await p.getByText("Изменить пересдачу", { exact: true }).click();
-  await p.locator("[name=aud_number]").fill("Б-222");
+  await p.getByRole("heading", { name: "Назначение пересдачи" }).waitFor();
+  assert.match(new URL(p.url()).pathname, /\/9\/edit$/);
+  assert.equal(await p.getByLabel("Аудитория").inputValue(), retake.aud_number);
+  assert.equal(await p.getByRole("spinbutton").inputValue(), "5");
+  await p.getByRole("radio", { name: "7 пара" }).waitFor();
+  assert.ok(await p.getByRole("radio", { name: "7 пара" }).isChecked());
+  await p.getByLabel("Аудитория").fill("Б-222");
   await p.getByText("Сохранить", { exact: true }).click();
   await p.getByText("Обновление недоступно").waitFor();
   assert.match(await p.locator(".session-info").innerText(), /Б-222/);
@@ -243,7 +270,7 @@ test("student opens profile, checks notifications and logs out", async (t) => {
   await p.setViewportSize({ width: 1095, height: 800 });
   const bar = p.getByRole("navigation", { name: "Разделы портала" });
   await p.getByRole("banner").waitFor({ state: "hidden" });
-  assert.equal(await bar.getByRole("link").count(), 2);
+  assert.equal(await bar.getByRole("link").count(), 3);
   assert.equal(await bar.locator('[aria-current="page"]').getAttribute("href"), "/retakes");
   await bar.getByRole("link", { name: "Профиль" }).click();
   await p.getByText("ЭФБО-05-24").waitFor();
@@ -280,7 +307,25 @@ test("admin assigns a retake from the schedule using the teacher calendar", asyn
   const p = await open(t, "admin", "/admin/retakes/schedule?discipline=1&date=2026-12-17", {
     "GET disciplines": { disciplines: [discipline] },
     "GET disciplines/1/teachers": [{ id: 2, full_name: "Иванов" }],
-    "GET retakes": [{ ...retake, date: "2026-12-17", responsible_teacher_id: 2, groups: [] }],
+    "GET retakes": [],
+    "GET teachers/2/calendar": (_, url) => {
+      const date = url.searchParams.get("date_from");
+      assert.equal(date, url.searchParams.get("date_to"));
+      const lecture = date === "2026-12-17";
+      return {
+        json: {
+          events: [
+            {
+              ...retake,
+              date,
+              event_type: "lesson",
+              lesson_type: lecture ? "lecture" : "practice",
+              blocks_retake: lecture,
+            },
+          ],
+        },
+      };
+    },
     "POST retakes": (req) => {
       payload = req.postDataJSON();
       return { json: { ...retake, ...payload } };
@@ -299,10 +344,11 @@ test("admin assigns a retake from the schedule using the teacher calendar", asyn
   );
   await p.getByRole("combobox", { name: "Преподаватель" }).click();
   await p.getByText("Иванов", { exact: true }).click();
-  await p.getByText("Пересдача уже назначена").waitFor();
+  await p.getByText("Лекция · Алгебра").waitFor();
   const submit = p.getByRole("button", { name: "Назначить пересдачу" });
   assert.ok(await submit.isDisabled());
   await p.locator(".week-days button").last().click();
+  await p.getByText("Практика · Алгебра").waitFor();
   await p.getByLabel("Аудитория").fill("Б-203");
   await submit.click();
   await p.getByRole("heading", { name: "Расписание пересдач" }).waitFor();
@@ -327,9 +373,13 @@ test("teacher compares availability before selecting a free slot", async (t) => 
     {
       "GET disciplines": [discipline],
       "GET profile": { id: 2 },
-      "GET retakes": [
-        { ...retake, date: "2026-12-17", time_slot: slots[2], responsible_teacher_id: 2 },
-      ],
+      "GET retakes": [],
+      "GET calendar": {
+        events: [
+          { ...retake, event_type: "lesson", time_slot: slots[1], blocks_retake: false },
+          { ...retake, id: 10, event_type: "lesson", time_slot: slots[2], blocks_retake: true },
+        ],
+      },
       "GET recommendations": (_, url) => {
         const id = Number(url.searchParams.get("time_slot_id"));
         requests.push(id);
@@ -362,4 +412,63 @@ test("teacher compares availability before selecting a free slot", async (t) => 
     requests.sort((a, b) => a - b),
     [7, 8],
   );
+});
+
+for (const role of ["student", "teacher"]) {
+  test(role + " calendar preserves simultaneous events", async (t) => {
+    const p = await open(t, role, "/calendar", {
+      ...(role === "student" ? { "GET notifications": [] } : {}),
+      "GET calendar": (_, url) => {
+        const date = "2026-12-15";
+        assert.equal(url.searchParams.get("date_from"), "2026-11-30");
+        assert.equal(url.searchParams.get("date_to"), "2027-01-10");
+        return {
+          json: {
+            events: [
+              { ...retake, date, event_type: "lesson", lesson_type: "lecture" },
+              { ...retake, date, event_type: "retake" },
+            ],
+          },
+        };
+      },
+    });
+    await p.getByText("Лекция", { exact: true }).waitFor();
+    assert.equal(await p.locator(".day-agenda article").count(), 2);
+    await p.setViewportSize({ width: 360, height: 800 });
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+    await p.getByLabel("16.12.2026, событий 0").click();
+    await p.getByText("Нет занятий и пересдач").waitFor();
+  });
+}
+
+test("admin can replace a teacher independently of edit permission", async (t) => {
+  let replacement;
+  const p = await open(t, "admin", "/admin/retakes/schedule/9", {
+    "GET retakes/9": () => ({
+      json: {
+        ...retake,
+        responsible_teacher_id: replacement ?? 2,
+        teacher_name: replacement ? "Петров Павел" : "Иванов Иван",
+        can_edit: false,
+        can_cancel: false,
+        can_replace_teacher: true,
+      },
+    }),
+    "GET disciplines/1": { ...discipline, semesters: [2, 4], debts: [], retakes: [retake] },
+    "GET disciplines/1/teachers": [{ id: 3, full_name: "Петров Павел" }],
+    "PATCH retakes/9": (req) => {
+      const data = req.postDataJSON();
+      assert.deepEqual(data, { responsible_teacher_id: 3 });
+      replacement = data.responsible_teacher_id;
+      return { json: { ...retake, ...data } };
+    },
+  });
+  await p.getByText("Семестры 2, 4").waitFor();
+  assert.equal(await p.getByText("Изменить пересдачу").count(), 0);
+  await p.getByText("Заменить преподавателя").click();
+  await p.getByRole("combobox", { name: "Новый преподаватель" }).click();
+  await p.getByText("Петров Павел", { exact: true }).click();
+  await p.getByRole("button", { name: "Заменить", exact: true }).click();
+  await p.locator(".session-info [title='Петров Павел']").waitFor();
 });

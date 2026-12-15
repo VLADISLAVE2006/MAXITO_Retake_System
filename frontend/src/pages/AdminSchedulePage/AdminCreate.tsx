@@ -57,6 +57,7 @@ export function AdminCreate({
 
   return (
     <RetakeAssignmentForm
+      admin
       home={home}
       back={{
         to: pathname + (params.size ? "?" + params : ""),

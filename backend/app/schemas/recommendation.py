@@ -7,6 +7,8 @@ class RecommendationItem(BaseModel):
     student_debt_id: int
     action: Literal['keep','transfer','create']
     retake: RetakeRead
+    has_gap: bool
+    conflicting_discipline_name: str | None
 
 class RecommendationRead(BaseModel):
     items: list[RecommendationItem]

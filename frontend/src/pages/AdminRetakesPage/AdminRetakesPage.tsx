@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router";
-import { hasElapsed } from "@/schedule";
+
 import { useEffect, useState } from "react";
 import { Alert, Button, Spin } from "antd";
 import { api, type AdminDashboard, type AdminCalendarRetake } from "@/api";
@@ -13,12 +13,7 @@ const debtCategories = [
   { key: "blocked_debts", label: "Не набран порог", color: colors.blocked },
 ] as const;
 
-function DebtSummary({
-  statistics,
-}: {
-  statistics: AdminDashboard["statistics"] &
-    Partial<Record<(typeof debtCategories)[number]["key"], number>>;
-}) {
+function DebtSummary({ statistics }: { statistics: AdminDashboard["statistics"] }) {
   const counts = debtCategories.map(({ key }) => statistics[key]);
   const total = counts.every((n) => typeof n === "number")
     ? counts.reduce((sum, n) => sum + n, 0)
@@ -94,11 +89,7 @@ export function AdminRetakesPage() {
     );
   if (!data) return <Spin />;
   const { dashboard, entries } = data;
-  const now = Date.now();
-  const retakes = entries.map((e) => ({
-    ...e,
-    elapsed: hasElapsed(e, now),
-  }));
+
   const sessions = params.get("tab") === "sessions";
   const sessionPath = (item: { date: string; discipline_id: number }) =>
     `/admin/retakes/schedule?date=${item.date}&discipline=${item.discipline_id}${sessions ? "&tab=sessions" : ""}`;
@@ -109,7 +100,7 @@ export function AdminRetakesPage() {
       sessionPath={sessionPath}
       disciplinePath={(id, next) => (next ? sessionPath(next) : "schedule?discipline=" + id)}
       disciplines={dashboard.disciplines}
-      retakes={retakes}
+      retakes={entries}
       adminSummary={<DebtSummary statistics={dashboard.statistics} />}
     />
   );

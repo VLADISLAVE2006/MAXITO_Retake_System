@@ -1,9 +1,11 @@
+import { useCalendar } from "../useCalendar";
 import { useEffect, useMemo, useState } from "react";
 
 import {
   api,
   ApiError,
   type TeacherRecommendationRead,
+  type AdminRetakeResult,
   type RetakeCreate,
   type RetakeRead,
 } from "@/api";
@@ -13,6 +15,8 @@ export interface AssignmentOptions {
   disciplineId: number | undefined;
   teacherId: number | undefined;
   retakes: Pick<RetakeRead, "date" | "time_slot" | "responsible_teacher_id" | "status">[];
+  editing?: AdminRetakeResult;
+  admin?: boolean;
   initialDate?: string;
   onSubmit: (data: RetakeCreate) => Promise<void>;
 }
@@ -21,33 +25,55 @@ export function useRetakeAssignment({
   disciplineId,
   teacherId,
   retakes,
+  editing,
+  admin,
   initialDate,
   onSubmit,
 }: AssignmentOptions) {
   const { user, timeSlots } = useSession();
   const todayIso = moscowToday();
   const tomorrow = addDaysIso(todayIso, 1);
-  const [audNumber, setAudNumber] = useState("А-219");
-  const [projectedCount, setProjectedCount] = useState(30);
-  const [date, setDate] = useState(() =>
-    initialDate ? (initialDate < tomorrow ? tomorrow : initialDate) : addDaysIso(todayIso, 2),
+  const [audNumber, setAudNumber] = useState(editing?.aud_number ?? "А-219");
+  const [projectedCount, setProjectedCount] = useState(editing?.projected_count ?? 30);
+  const [date, setDate] = useState(
+    () =>
+      editing?.date ??
+      (initialDate ? (initialDate < tomorrow ? tomorrow : initialDate) : addDaysIso(todayIso, 2)),
   );
-  const [timeSlotId, setTimeSlotId] = useState<number>(() => timeSlots[0]?.id ?? 1);
+  const [timeSlotId, setTimeSlotId] = useState<number>(
+    () => editing?.time_slot.id ?? timeSlots[0]?.id ?? 1,
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const calendar = useCalendar(
+    teacherId === undefined ? undefined : admin ? teacherId : "teacher",
+    date,
+    date,
+  );
   const selectedSlot = timeSlots.find((s) => s.id === timeSlotId) ?? timeSlots[0];
   const myRetakes = useMemo(
     () => retakes.filter((r) => r.responsible_teacher_id === teacherId && r.status === "scheduled"),
     [retakes, teacherId],
   );
-  const occupiedSlotIds = useMemo(
-    () => new Set(myRetakes.filter((r) => r.date === date).map((r) => r.time_slot.id)),
-    [myRetakes, date],
+  const events = useMemo(
+    () => calendar.events.filter((e) => e.event_type !== "retake" || e.id !== editing?.id),
+    [calendar.events, editing?.id],
   );
+  const occupiedSlotIds = useMemo(() => {
+    const ids = new Set(myRetakes.filter((r) => r.date === date).map((r) => r.time_slot.id));
+    for (const event of events) if (event.blocks_retake) ids.add(event.time_slot.id);
+    return ids;
+  }, [myRetakes, date, events]);
 
   const [results, setResults] = useState<Record<number, TeacherRecommendationRead | null>>({});
-  const showAvailability = user?.role === "teacher" && !!disciplineId && date >= tomorrow;
+  const showAvailability =
+    user?.role === "teacher" &&
+    !!teacherId &&
+    !calendar.loading &&
+    !calendar.failed &&
+    !!disciplineId &&
+    date >= tomorrow;
   useEffect(() => {
     if (!showAvailability || !disciplineId) return;
     const controller = new AbortController();
@@ -66,6 +92,8 @@ export function useRetakeAssignment({
   }, [showAvailability, disciplineId, date, timeSlots, occupiedSlotIds]);
 
   const canSubmit = !!(
+    !calendar.loading &&
+    !calendar.failed &&
     selectedSlot &&
     teacherId &&
     disciplineId &&
@@ -87,7 +115,13 @@ export function useRetakeAssignment({
         projected_count: projectedCount,
       });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Не удалось назначить пересдачу");
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : editing
+            ? "Не удалось изменить пересдачу"
+            : "Не удалось назначить пересдачу",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -107,6 +141,7 @@ export function useRetakeAssignment({
     selectedSlot,
     availability: showAvailability ? results : undefined,
     myRetakes,
+    calendar: { ...calendar, events },
     occupiedSlotIds,
     handleSubmit,
     canSubmit,

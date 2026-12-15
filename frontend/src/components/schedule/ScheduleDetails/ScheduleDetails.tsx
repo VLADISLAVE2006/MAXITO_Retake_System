@@ -70,8 +70,15 @@ export function ScheduleDetails({
     [
       "Пересечение",
       overlapping
-        ? { lecture: "Лекция", practice: "Практика", laboratory: "Лабораторная" }[overlapping]
-        : "Нет",
+        ? [
+            { lecture: "Лекция", practice: "Практика", laboratory: "Лабораторная" }[overlapping],
+            slot.conflictingDiscipline,
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        : slot.hasGap
+          ? "Нет, окно между занятиями"
+          : "Нет",
     ],
     ["Другие пересдачи", otherRetake?.subject ?? "Нет"],
   ];

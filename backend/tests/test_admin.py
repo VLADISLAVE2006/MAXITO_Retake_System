@@ -69,9 +69,16 @@ def test_admin_dashboard_groups_disciplines_and_filters(admin_client):
     response = admin_client.get('/api/v1/admin/disciplines', headers=headers)
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body['statistics'] == {'total_disciplines': 2, 'scheduled_disciplines': 1,
-                                  'unscheduled_disciplines': 1, 'total_students': 1,
-                                  'upcoming_retakes': 2}
+    assert body['statistics'] == {
+        'total_disciplines': 2,
+        'scheduled_disciplines': 1,
+        'unscheduled_disciplines': 1,
+        'total_students': 1,
+        'upcoming_retakes': 2,
+        'booked_debts': 1,
+        'unbooked_debts': 1,
+        'blocked_debts': 1,
+    }
     items = {d['name']: d for d in body['disciplines']}
     assert set(items) == {'Math', 'History'}
     assert items['Math']['debtors_count'] == 1

@@ -1,4 +1,5 @@
 import type {
+  CalendarRead,
   AdminCalendarQuery,
   AdminCalendarRetake,
   AdminDashboard,
@@ -178,6 +179,15 @@ export const api = {
     logout: () => clearAccessToken(),
   },
 
+  calendar: (
+    owner: "student" | "teacher" | number,
+    date_from: string,
+    date_to: string,
+    options?: RequestOptions,
+  ) => {
+    const path = typeof owner === "number" ? "/admin/teachers/" + owner : "/" + owner;
+    return request<CalendarRead>(path + "/calendar" + queryString({ date_from, date_to }), options);
+  },
   student: {
     recommendations: (params: RecommendationQuery, options?: RequestOptions) =>
       request<RecommendationRead>("/student/recommendations" + queryString(params), options),
