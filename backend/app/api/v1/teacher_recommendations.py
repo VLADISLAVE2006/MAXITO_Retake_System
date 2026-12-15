@@ -18,7 +18,13 @@ router = APIRouter(prefix='/teacher', tags=['teacher'])
 def recommendations(discipline_id: int, date: Date, time_slot_id: int,
                     teacher: Teacher = Depends(teacher_profile), db: Session = Depends(get_db)):
     check_discipline(db, teacher, discipline_id)
+    return calculate_recommendations(db, discipline_id, date, time_slot_id)
+
+
+def calculate_recommendations(db: Session, discipline_id: int, date: Date, time_slot_id: int):
     discipline = db.get(Discipline, discipline_id)
+    if discipline is None:
+        raise HTTPException(404, 'Discipline not found')
     if db.get(TimeSlot, time_slot_id) is None:
         raise HTTPException(404, 'Time slot not found')
     audience_query = select(StudentDebt.student_id).where(

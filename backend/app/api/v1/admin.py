@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import require_admin
 from app.api.v1 import teacher as teacher_api
 from app.api.v1.teacher import now_moscow, upcoming
+from app.api.v1.teacher_recommendations import calculate_recommendations
 from app.core.database import get_db
 from app.models import ControlledDiscipline, DayRetake, Discipline, Registration, SchedulePeriod, Student, StudentDebt, StudentGroup, Teacher, TimeSlot, User
 from app.models.enums import RegistrationStatus, RetakeStatus
@@ -18,8 +19,14 @@ from app.schemas.admin import (AdminCalendarRetake, AdminDashboard, AdminDebt, A
                                AdminDisciplineDetail, AdminRetake, AdminRetakeCreate, AdminRetakeResult, AdminStatistics)
 from app.schemas.schedule_period import SchedulePeriodRead, SchedulePeriodUpdate
 from app.schemas.teacher import ReplacementTeacher, RetakeCreate, RetakeUpdate
+from app.schemas.teacher_recommendation import TeacherRecommendationRead
 
 router = APIRouter(prefix='/admin', tags=['admin'], dependencies=[Depends(require_admin)])
+
+
+@router.get('/recommendations', response_model=TeacherRecommendationRead)
+def recommendations(discipline_id: int, date: date, time_slot_id: int, db: Session = Depends(get_db)):
+    return calculate_recommendations(db, discipline_id, date, time_slot_id)
 
 
 @router.get('/disciplines/{discipline_id}/teachers', response_model=list[ReplacementTeacher])
