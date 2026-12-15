@@ -14,6 +14,10 @@ class DisciplineRead(BaseModel):
     name: str
     assessment_type: AssessmentType
     debtors_count: int
+    groups: list[str]
+    upcoming_retakes: int
+    registered_count: int
+    projected_count: int
 
 class DebtorRead(BaseModel):
     debt_id: int
