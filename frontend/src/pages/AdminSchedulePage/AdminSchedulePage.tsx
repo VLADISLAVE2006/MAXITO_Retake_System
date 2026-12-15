@@ -3,7 +3,7 @@ import { ScheduleCalendar } from "./ScheduleCalendar";
 import { ScheduleEntry } from "./ScheduleEntry";
 import { useAdminSchedule } from "./useAdminSchedule";
 import { useScheduleFilters } from "./useScheduleFilters";
-import { useState } from "react";
+
 import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router";
 import "@/components/retakes/RetakeCard/RetakeCard.scss";
@@ -22,11 +22,33 @@ function options(pairs: [number, string][]) {
   );
 }
 export function AdminSchedulePage() {
-  const [creating, create] = useState(false);
   const { entries, rows, positions, error, reload, download, busy } = useAdminSchedule();
-  const { back, day, subject, teacher, group, disciplineName, change, showDate, filtered } =
-    useScheduleFilters(rows);
+  const {
+    creating,
+    back,
+    day,
+    subject,
+    teacher,
+    group,
+    disciplineName,
+    change,
+    showDate,
+    filtered,
+  } = useScheduleFilters(rows);
   const selectedDate = iso(day);
+  if (creating && entries)
+    return (
+      <AdminCreate
+        retakes={rows}
+        date={selectedDate}
+        discipline={subject}
+        close={() => change("create", undefined)}
+        saved={(date) => {
+          showDate(date);
+          reload();
+        }}
+      />
+    );
   const today = filtered.filter((e) => e.date === selectedDate);
   return (
     <ConfigProvider theme={statusFilterTheme}>
@@ -51,7 +73,7 @@ export function AdminSchedulePage() {
         <div className="admin-columns">
           <div>
             <ScheduleCalendar day={day} select={(d) => change("date", iso(d))} entries={filtered} />
-            <Button type="primary" onClick={() => create(true)}>
+            <Button type="primary" disabled={!entries} onClick={() => change("create", 1)}>
               Добавить пересдачу
             </Button>
           </div>
@@ -112,18 +134,6 @@ export function AdminSchedulePage() {
             </div>
           </div>
         </div>
-        {creating && (
-          <AdminCreate
-            date={selectedDate}
-            discipline={subject}
-            close={() => create(false)}
-            saved={(date) => {
-              create(false);
-              showDate(date);
-              reload();
-            }}
-          />
-        )}
       </section>
     </ConfigProvider>
   );

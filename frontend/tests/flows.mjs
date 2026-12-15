@@ -270,3 +270,36 @@ test("admin returns from the schedule to the selected tab", async (t) => {
   await p.getByLabel("Вернуться к моим пересдачам").click();
   assert.equal(await sessions.getAttribute("aria-pressed"), "true");
 });
+
+test("admin assigns a retake from the schedule using the teacher calendar", async (t) => {
+  let payload;
+  const p = await open(t, "admin", "/admin/retakes/schedule?discipline=1&date=2026-12-17", {
+    "GET disciplines": { disciplines: [discipline] },
+    "GET disciplines/1/teachers": [{ id: 2, full_name: "Иванов" }],
+    "GET retakes": [{ ...retake, date: "2026-12-17", responsible_teacher_id: 2, groups: [] }],
+    "POST retakes": (req) => {
+      payload = req.postDataJSON();
+      return { json: { ...retake, ...payload } };
+    },
+  });
+  await p.getByRole("button", { name: "Добавить пересдачу" }).click();
+  await p.getByRole("heading", { name: "Назначение пересдачи" }).waitFor();
+  await p.getByRole("combobox", { name: "Преподаватель" }).click();
+  await p.getByText("Иванов", { exact: true }).click();
+  await p.getByText("Пересдача уже назначена").waitFor();
+  const submit = p.getByRole("button", { name: "Назначить пересдачу" });
+  assert.ok(await submit.isDisabled());
+  await p.locator(".week-days button").last().click();
+  await p.getByLabel("Аудитория").fill("Б-203");
+  await submit.click();
+  await p.getByRole("heading", { name: "Расписание пересдач" }).waitFor();
+  assert.equal(new URL(p.url()).searchParams.get("date"), "2026-12-20");
+  assert.deepEqual(payload, {
+    discipline_id: 1,
+    responsible_teacher_id: 2,
+    date: "2026-12-20",
+    time_slot_id: 7,
+    aud_number: "Б-203",
+    projected_count: 30,
+  });
+});

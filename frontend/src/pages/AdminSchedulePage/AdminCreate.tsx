@@ -1,33 +1,36 @@
 import { searchableFilterProps } from "@/components/retakes/RetakeStatusFilter/filterSelectProps";
 import { useEffect, useState } from "react";
-import { Alert, Form, Input, InputNumber, Modal, Select } from "antd";
+import { Alert, Breadcrumb, Button, Select } from "antd";
+import { ArrowLeft } from "lucide-react";
 import {
   api,
-  type AdminRetakeCreate,
+  type AdminCalendarRetake,
   type AdminDisciplineCard,
   type ReplacementTeacher,
 } from "@/api";
-import { useSession } from "@/api/sessionContext";
-import { formatTimeSlot } from "@/schedule";
+import { RetakeAssignmentForm } from "../TeacherRetakeAssignmentPage/RetakeAssignmentForm";
 
+const title = "Назначение пересдачи";
 export function AdminCreate({
+  retakes,
   date,
   discipline,
   close,
   saved,
 }: {
+  retakes: AdminCalendarRetake[];
   date: string;
   discipline?: number;
   close: () => void;
   saved: (date: string) => void;
 }) {
-  const [form] = Form.useForm<AdminRetakeCreate>();
-  const id = Form.useWatch("discipline_id", form);
+  const [id, setId] = useState(discipline);
+  const [teacherId, setTeacherId] = useState<number>();
   const [subjects, setSubjects] = useState<AdminDisciplineCard[]>([]);
-  const { timeSlots: slots } = useSession();
+
   const [teachers, setTeachers] = useState<ReplacementTeacher[]>([]);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+
   useEffect(() => {
     api.admin
       .disciplines()
@@ -45,73 +48,69 @@ export function AdminCreate({
       });
     return () => controller.abort();
   }, [id]);
-  async function submit(data: AdminRetakeCreate) {
-    setBusy(true);
-    try {
-      const entry = await api.admin.createRetake(data);
-      saved(entry.date);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Не удалось добавить пересдачу");
-      setBusy(false);
-    }
-  }
-  const required = [{ required: true, message: "Заполните поле" }];
+
   return (
-    <Modal
-      open
-      title="Добавить пересдачу"
-      okText="Добавить"
-      cancelText="Отмена"
-      onCancel={() => {
-        if (!busy) close();
-      }}
-      confirmLoading={busy}
-      onOk={() => form.submit()}
-    >
-      <Form
-        layout="vertical"
-        form={form}
-        initialValues={{ date, discipline_id: discipline }}
-        onFinish={submit}
-      >
-        <Form.Item name="discipline_id" label="Дисциплина" rules={required}>
-          <Select
-            {...searchableFilterProps}
-            onChange={() => {
-              setTeachers([]);
-              form.resetFields(["responsible_teacher_id"]);
-              setError("");
-            }}
-            options={subjects.map((s) => ({ value: s.id, label: s.name }))}
+    <>
+      <Breadcrumb
+        className="breadcrumb"
+        items={[
+          {
+            title: (
+              <Button type="link" onClick={close}>
+                Расписание пересдач
+              </Button>
+            ),
+          },
+          { title },
+        ]}
+      />
+      <div className="subject-page">
+        <div className="subject-heading">
+          <Button
+            type="text"
+            aria-label="К расписанию пересдач"
+            onClick={close}
+            icon={<ArrowLeft size={20} />}
           />
-        </Form.Item>
-        <Form.Item name="responsible_teacher_id" label="Преподаватель" rules={required}>
-          <Select
-            {...searchableFilterProps}
-            disabled={!id}
-            options={teachers.map((t) => ({ value: t.id, label: t.full_name }))}
-          />
-        </Form.Item>
-        <Form.Item name="date" label="Дата" rules={required}>
-          <Input type="date" />
-        </Form.Item>
-        <Form.Item name="time_slot_id" label="Пара" rules={required}>
-          <Select
-            {...searchableFilterProps}
-            options={slots.map((s) => ({
-              value: s.id,
-              label: s.para_number + " пара, " + formatTimeSlot(s),
-            }))}
-          />
-        </Form.Item>
-        <Form.Item name="aud_number" label="Аудитория" rules={required}>
-          <Input />
-        </Form.Item>
-        <Form.Item name="projected_count" label="Количество мест" rules={required}>
-          <InputNumber min={1} precision={0} />
-        </Form.Item>
+          <h1>{title}</h1>
+        </div>
         {error && <Alert type="error" title={error} />}
-      </Form>
-    </Modal>
+        <RetakeAssignmentForm
+          initialDate={date}
+          retakes={retakes}
+          disciplines={subjects}
+          disciplineId={id}
+          setDisciplineId={(value) => {
+            if (value === id) return;
+            setId(value);
+            setTeacherId(undefined);
+            setTeachers([]);
+            setError("");
+          }}
+          teacherId={teacherId}
+          teacherField={
+            <label>
+              Преподаватель
+              <Select
+                {...searchableFilterProps}
+                aria-label="Преподаватель"
+                disabled={!id}
+                value={teacherId}
+                onChange={setTeacherId}
+                options={teachers.map((t) => ({ value: t.id, label: t.full_name }))}
+              />
+            </label>
+          }
+          onSubmit={async (data) => {
+            if (!teacherId) return;
+            const entry = await api.admin.createRetake({
+              ...data,
+              responsible_teacher_id: teacherId,
+            });
+            saved(entry.date);
+          }}
+        />
+      </div>
+    </>
   );
 }

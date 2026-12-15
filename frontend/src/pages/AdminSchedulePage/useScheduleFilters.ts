@@ -14,7 +14,7 @@ export function useScheduleFilters(rows: Entry[]) {
     const next = new URLSearchParams(params);
     if (value === undefined) next.delete(key);
     else next.set(key, String(value));
-    setParams(next, { replace: true, state });
+    setParams(next, { replace: key !== "create" || value === undefined, state });
   }
   const filtered = rows.filter(
     (e) =>
@@ -30,6 +30,7 @@ export function useScheduleFilters(rows: Entry[]) {
     subject,
     teacher,
     group,
+    creating: params.has("create"),
     back: sessions ? "/admin/retakes?tab=sessions" : "/admin/retakes",
     disciplineName: state?.disciplineName,
     change,
