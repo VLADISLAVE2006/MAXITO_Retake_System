@@ -29,3 +29,10 @@ def notify_debtors(db, retake):
     snapshot = retake_snapshot(db, retake)
     db.add_all([Notification(user_id=user_id, retake_id=retake.id, event_type='retake_created',
                              before=None, after=snapshot) for user_id in user_ids])
+
+
+def notify_teachers(db, retake, event_type, before, after, teacher_ids, actor_id):
+    user_ids = set(db.scalars(select(Teacher.user_id).where(Teacher.id.in_(teacher_ids))))
+    db.add_all([Notification(user_id=user_id, retake_id=retake.id, event_type=event_type,
+                             before=before, after=after)
+                for user_id in user_ids if user_id != actor_id])
