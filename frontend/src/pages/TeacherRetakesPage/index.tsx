@@ -7,6 +7,7 @@ import { colors } from "@/assets/theme";
 import { StatusFilter } from "@/components/retakes/RetakeStatusFilter";
 import { SummaryRow } from "@/components/retakes/RetakeSummary/RetakeSummary";
 import { useTeacherContext } from "@/components/teacher/TeacherRetakesLayout";
+import { assessmentLabels } from "@/api/assessment";
 import { formatIsoDateRu } from "@/schedule";
 import "@/components/retakes/RetakeCard/RetakeCard.scss";
 import "../RetakesPage/RetakesPage.scss";
@@ -171,7 +172,7 @@ export function TeacherRetakesPage() {
                   <h2>{date}</h2>
                   {entries.map((item) => {
                     const discipline = disciplineById.get(item.discipline_id);
-                    const typeLabel = discipline?.assessment_type === "exam" ? "ЭКЗ" : "ЗАЧ";
+                    const typeLabel = assessmentLabels[discipline?.assessment_type ?? "credit"];
                     return (
                       <Card key={item.id} className="retake-card booked">
                         <div className="retake-details">
@@ -222,12 +223,7 @@ export function TeacherRetakesPage() {
               const [status, color] = count
                 ? ["Запись", colors.booked]
                 : ["Нет дат", colors.blocked];
-              const typeLabel =
-                item.assessment_type === "coursework"
-                  ? "КУР"
-                  : item.assessment_type === "exam"
-                    ? "ЭКЗ"
-                    : "ЗАЧ";
+              const typeLabel = assessmentLabels[item.assessment_type];
               return (
                 <Card key={item.id} className="retake-card booked">
                   <div className="retake-details">
