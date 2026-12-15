@@ -16,7 +16,6 @@ const ProfilePage = lazy(() =>
   import("@/pages/ProfilePage").then((m) => ({ default: m.ProfilePage })),
 );
 const LoginPage = lazy(() => import("@/pages/LoginPage").then((m) => ({ default: m.LoginPage })));
-const CalendarPage = lazy(() => import("@/pages/CalendarPage"));
 const StudentRoutes = lazy(() => import("./StudentRoutes"));
 const AdminRetakesPage = lazy(() =>
   import("@/pages/AdminRetakesPage").then((m) => ({ default: m.AdminRetakesPage })),
@@ -92,12 +91,6 @@ function AppRoutes() {
       <main className="page shell">
         <Suspense fallback={<Spin size="large" />}>
           <Routes>
-            {user.role !== "admin" && (
-              <Route
-                path="/calendar"
-                element={<CalendarPage role={isTeacher ? "teacher" : "student"} />}
-              />
-            )}
             <Route path="/profile" element={<ProfilePage user={user} />} />
             <Route path="/notifications" element={<NotificationsPage />} />
             <Route

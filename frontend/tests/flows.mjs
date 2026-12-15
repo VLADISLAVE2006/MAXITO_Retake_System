@@ -259,7 +259,7 @@ test("student opens profile, checks notifications and logs out", async (t) => {
   await p.setViewportSize({ width: 1095, height: 800 });
   const bar = p.getByRole("navigation", { name: "Разделы портала" });
   await p.getByRole("banner").waitFor({ state: "hidden" });
-  assert.equal(await bar.getByRole("link").count(), 3);
+  assert.equal(await bar.getByRole("link").count(), 2);
   assert.equal(await bar.locator('[aria-current="page"]').getAttribute("href"), "/retakes");
   await bar.getByRole("link", { name: "Профиль" }).click();
   await p.getByText("ЭФБО-05-24").waitFor();
@@ -404,30 +404,20 @@ test("teacher compares availability before selecting a free slot", async (t) => 
 });
 
 for (const role of ["student", "teacher"]) {
-  test(role + " calendar preserves simultaneous events", async (t) => {
+  test(role + " retains the inactive classes item without a calendar page", async (t) => {
     const p = await open(t, role, "/calendar", {
+      ...(role === "student"
+        ? student
+        : { "GET profile": { id: 2 }, "GET disciplines": [discipline], "GET retakes": [] }),
       "GET notifications": [],
-      "GET calendar": (_, url) => {
-        const date = "2026-12-15";
-        assert.equal(url.searchParams.get("date_from"), "2026-11-30");
-        assert.equal(url.searchParams.get("date_to"), "2027-01-10");
-        return {
-          json: {
-            events: [
-              { ...retake, date, event_type: "lesson", lesson_type: "lecture" },
-              { ...retake, date, event_type: "retake" },
-            ],
-          },
-        };
-      },
     });
-    await p.getByText("Лекция", { exact: true }).waitFor();
-    assert.equal(await p.locator(".day-agenda article").count(), 2);
+    await p.waitForURL(role === "student" ? "**/retakes" : "**/teacher/retakes");
+    const nav = p.getByRole("navigation", { name: "Разделы портала" });
+    await nav.getByText("Мои занятия", { exact: true }).waitFor();
+    assert.equal(await nav.getByRole("link", { name: "Мои занятия" }).count(), 0);
     await p.setViewportSize({ width: 360, height: 800 });
-    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-
-    await p.getByLabel("16.12.2026, событий 0").click();
-    await p.getByText("Нет занятий и пересдач").waitFor();
+    await nav.getByRole("img", { name: "Мои занятия" }).waitFor();
+    assert.equal(await nav.getByRole("link", { name: "Мои занятия" }).count(), 0);
   });
 }
 

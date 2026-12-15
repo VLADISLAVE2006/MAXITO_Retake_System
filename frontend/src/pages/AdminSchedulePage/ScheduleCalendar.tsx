@@ -7,12 +7,10 @@ export function ScheduleCalendar({
   day,
   select,
   entries,
-  countLabel = "пересдач",
 }: {
   day: Date;
   select: (d: Date) => void;
   entries: { date: string }[];
-  countLabel?: string;
 }) {
   const year = day.getFullYear(),
     month = day.getMonth();
@@ -56,7 +54,7 @@ export function ScheduleCalendar({
               type="button"
               className={d.getMonth() !== month ? "outside" : ""}
               aria-pressed={key === day.toLocaleDateString("sv-SE")}
-              aria-label={d.toLocaleDateString("ru-RU") + ", " + countLabel + " " + count}
+              aria-label={d.toLocaleDateString("ru-RU") + ", пересдач " + count}
               onClick={() => select(d)}
             >
               <span>{d.getDate()}</span>
