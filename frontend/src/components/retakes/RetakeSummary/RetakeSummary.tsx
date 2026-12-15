@@ -1,9 +1,9 @@
 import { Button, Progress } from "antd";
-import { retakeStatuses, type RetakeStatus } from "@/retakes";
+import { retakeStatuses, type RetakeCounts } from "@/retakes";
 import "./RetakeSummary.scss";
 
 interface RetakeSummaryProps {
-  counts: Record<RetakeStatus, number>;
+  counts: RetakeCounts;
   onSchedule: () => void;
 }
 
@@ -14,7 +14,7 @@ export function RetakeSummary({ counts, onSchedule }: RetakeSummaryProps) {
     <section className="summary" aria-label="Сводка по пересдачам">
       <ul className="retake-grid">
         {Object.entries(counts).map(([key, count]) => {
-          const status = retakeStatuses[key as RetakeStatus];
+          const status = retakeStatuses[key as keyof RetakeCounts];
           return <SummaryRow key={key} {...status} count={count} total={total} />;
         })}
       </ul>

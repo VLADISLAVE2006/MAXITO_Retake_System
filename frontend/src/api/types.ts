@@ -213,6 +213,8 @@ export interface RecommendationQuery {
   allow_transfer?: boolean;
 }
 export interface RecommendationItem {
+  has_gap: boolean;
+  conflicting_discipline_name: string | null;
   student_debt_id: number;
   action: "keep" | "transfer" | "create";
   retake: RetakeRead;
@@ -282,6 +284,9 @@ export interface AdminDisciplineCard extends DisciplineBase {
   status: "scheduled" | "not_scheduled";
 }
 export interface AdminStatistics {
+  booked_debts: number;
+  unbooked_debts: number;
+  blocked_debts: number;
   total_disciplines: number;
   scheduled_disciplines: number;
   unscheduled_disciplines: number;
@@ -324,15 +329,18 @@ export interface AdminGroup {
   name: string;
 }
 export interface AdminCalendarRetake extends AdminRetakeResult {
-  building?: string | null;
+  elapsed: boolean;
+  can_edit: boolean;
+  can_cancel: boolean;
+  can_replace_teacher: boolean;
+  edit_deadline: string;
   discipline_name: string;
   assessment_type: AssessmentType;
   groups: AdminGroup[];
 }
 export interface AdminDisciplineDetail extends DisciplineBase {
-  semester?: number | null;
+  semesters: number[];
   sdo_url?: string | null;
-  closed_debts?: number;
   groups: string[];
   debts: AdminDebt[];
   retakes: AdminRetake[];
@@ -343,4 +351,32 @@ export interface AdminCalendarQuery {
   group_id?: number;
   date_from?: string;
   date_to?: string;
+}
+
+export interface CalendarEvent {
+  id: number;
+  event_type: "lesson" | "retake";
+  lesson_type: LessonType | null;
+  assessment_type: AssessmentType | null;
+  discipline_id: number;
+  discipline_name: string;
+  date: string;
+  time_slot: TimeSlotRead;
+  teacher_id: number;
+  teacher_name: string;
+  aud_number: string;
+  groups: AdminGroup[];
+  status: RetakeStatus;
+  blocks_retake: boolean;
+  registered_count: number | null;
+  projected_count: number | null;
+  student_debt_id: number | null;
+  registration_id: number | null;
+  registration_status: RegistrationStatus | null;
+  lesson_conflict: LessonType | null;
+}
+export interface CalendarRead {
+  date_from: string;
+  date_to: string;
+  events: CalendarEvent[];
 }

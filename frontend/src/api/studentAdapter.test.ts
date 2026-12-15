@@ -76,9 +76,27 @@ describe("studentAdapter", () => {
     expect(
       planChanges(
         [
-          { student_debt_id: 7, action: "transfer", retake: { ...reg.retake, id: 17 } },
-          { student_debt_id: 42, action: "create", retake: { ...reg.retake, id: 22 } },
-          { student_debt_id: 14, action: "keep", retake: reg.retake },
+          {
+            student_debt_id: 7,
+            action: "transfer",
+            has_gap: false,
+            conflicting_discipline_name: null,
+            retake: { ...reg.retake, id: 17 },
+          },
+          {
+            student_debt_id: 42,
+            action: "create",
+            has_gap: false,
+            conflicting_discipline_name: null,
+            retake: { ...reg.retake, id: 22 },
+          },
+          {
+            student_debt_id: 14,
+            action: "keep",
+            has_gap: false,
+            conflicting_discipline_name: null,
+            retake: reg.retake,
+          },
         ],
         [reg],
       ),
@@ -104,8 +122,7 @@ describe("studentAdapter", () => {
       nearest_deadline: "2026-12-28",
     };
 
-    expect(buildStudentSummary(stats, 2)).toEqual({
-      closed: 2,
+    expect(buildStudentSummary(stats)).toEqual({
       blocked: 1,
       unbooked: 2,
       booked: 1,

@@ -1,7 +1,7 @@
 import { colors } from "./assets/theme";
 
 export const retakeStatuses = {
-  closed: { label: "Закрыто долгов", badge: "Закрыто", color: colors.accent },
+  closed: { label: "Архив", badge: "Архив", color: colors.accent },
   blocked: {
     label: "Не набран порог",
     badge: "Не набран порог",
@@ -16,6 +16,8 @@ export const retakeStatuses = {
 };
 
 export type RetakeStatus = keyof typeof retakeStatuses;
+
+export type RetakeCounts = Record<Exclude<RetakeStatus, "closed">, number>;
 
 export interface Retake {
   id: number;

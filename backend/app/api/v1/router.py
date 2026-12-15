@@ -22,5 +22,5 @@ router.include_router(recommendations_router)
 from app.api.v1.teacher_recommendations import router as teacher_recommendations_router
 router.include_router(teacher_recommendations_router)
 
-from app.api.v1.calendar import router as calendar_router
-router.include_router(calendar_router)
+from app.api.v1.calendars import router as calendars_router
+router.include_router(calendars_router)
