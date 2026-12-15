@@ -73,7 +73,7 @@ def disciplines(teacher: Teacher = Depends(teacher_profile), db: Session = Depen
     groups = {}
     for discipline_id, name in group_rows:
         groups.setdefault(discipline_id, []).append(name)
-    return [DisciplineRead(id=d.id, name=d.name, assessment_type=d.assessment_type, debtors_count=n,
+    return [DisciplineRead(id=d.id, name=d.name, assessment_type=d.assessment_type, sdo_url=d.sdo_url, debtors_count=n,
                            groups=groups.get(d.id, []), upcoming_retakes=upcoming_count,
                            registered_count=registered, projected_count=projected)
             for d, n, upcoming_count, registered, projected in rows]

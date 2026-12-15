@@ -13,6 +13,7 @@ class DisciplineRead(BaseModel):
     id: int
     name: str
     assessment_type: AssessmentType
+    sdo_url: str | None
     debtors_count: int
     groups: list[str]
     upcoming_retakes: int

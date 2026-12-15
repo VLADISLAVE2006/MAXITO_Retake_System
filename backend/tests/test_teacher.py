@@ -37,11 +37,20 @@ def client(monkeypatch):
 def test_read(client):
     p='/api/v1/teacher'
     assert client.get(p+'/profile').json()['id']==1
-    assert client.get(p+'/disciplines').json() == [{'id': 1, 'name': 'Math', 'assessment_type': 'exam',
+    assert client.get(p+'/disciplines').json() == [{'id': 1, 'name': 'Math', 'assessment_type': 'exam', 'sdo_url': None,
         'debtors_count': 0, 'groups': [], 'upcoming_retakes': 0, 'registered_count': 0, 'projected_count': 0}]
     assert client.get(p+'/disciplines/1/debtors').json()==[]
     assert client.get(p+'/disciplines/1/statistics').json()['total_debts']==0
     assert client.get(p+'/disciplines/2/debtors').status_code==404
+
+
+def test_discipline_returns_optional_sdo_url(client):
+    path = '/api/v1/teacher/disciplines'
+    assert client.get(path).json()[0]['sdo_url'] is None
+    with next_db() as db:
+        db.get(Discipline, 1).sdo_url = 'https://sdo.example.edu/course/42'
+        db.commit()
+    assert client.get(path).json()[0]['sdo_url'] == 'https://sdo.example.edu/course/42'
 
 
 def test_discipline_cards_include_groups_and_upcoming_counts(client):
@@ -69,7 +78,7 @@ def test_discipline_cards_include_groups_and_upcoming_counts(client):
         db.commit()
     response = client.get('/api/v1/teacher/disciplines')
     assert response.status_code == 200, response.text
-    assert response.json()[0] == {'id': 1, 'name': 'Math', 'assessment_type': 'exam', 'debtors_count': 2,
+    assert response.json()[0] == {'id': 1, 'name': 'Math', 'assessment_type': 'exam', 'sdo_url': None, 'debtors_count': 2,
                                    'groups': ['A', 'B'], 'upcoming_retakes': 2,
                                    'registered_count': 3, 'projected_count': 30}
 
