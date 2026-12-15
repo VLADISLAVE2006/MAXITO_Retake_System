@@ -35,13 +35,14 @@ export function TeacherRetakesPage() {
 
   const disciplineById = new Map(disciplineList.map((d) => [d.id, d]));
   const scheduledRetakes = retakes.filter((r) => r.status === "scheduled");
+  const upcomingRetakes = scheduledRetakes.filter((r) => !r.elapsed);
   const elapsedRetakes = scheduledRetakes.filter((r) => r.elapsed);
   const disciplines = disciplineList.map((item) => {
     const { upcoming_retakes, registered_count, projected_count } = item;
     if (upcoming_retakes != null && registered_count != null && projected_count != null) {
       return { ...item, upcoming_retakes, registered_count, projected_count };
     }
-    const upcoming = scheduledRetakes.filter((r) => !r.elapsed && r.discipline_id === item.id);
+    const upcoming = upcomingRetakes.filter((r) => r.discipline_id === item.id);
     return {
       ...item,
       upcoming_retakes: upcoming_retakes ?? upcoming.length,
@@ -59,7 +60,7 @@ export function TeacherRetakesPage() {
         ? withDates
         : disciplines.filter((item) => item.upcoming_retakes === 0);
   const groupedByDate = new Map<string, typeof scheduledRetakes>();
-  for (const retake of scheduledRetakes) {
+  for (const retake of upcomingRetakes) {
     const list = groupedByDate.get(retake.date) ?? [];
     list.push(retake);
     groupedByDate.set(retake.date, list);
