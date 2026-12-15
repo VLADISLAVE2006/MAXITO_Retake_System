@@ -1,7 +1,7 @@
 import { searchableFilterProps } from "@/components/retakes/RetakeStatusFilter/filterSelectProps";
 import { useEffect, useState } from "react";
-import { Alert, Breadcrumb, Button, Select } from "antd";
-import { ArrowLeft } from "lucide-react";
+import { Select } from "antd";
+import { useLocation } from "react-router";
 import {
   api,
   type AdminCalendarRetake,
@@ -10,20 +10,22 @@ import {
 } from "@/api";
 import { RetakeAssignmentForm } from "../TeacherRetakeAssignmentPage/RetakeAssignmentForm";
 
-const title = "Назначение пересдачи";
 export function AdminCreate({
+  home,
   retakes,
   date,
   discipline,
-  close,
   saved,
 }: {
+  home: string;
   retakes: AdminCalendarRetake[];
   date: string;
   discipline?: number;
-  close: () => void;
   saved: (date: string) => void;
 }) {
+  const { pathname, search, state } = useLocation();
+  const params = new URLSearchParams(search);
+  params.delete("create");
   const [id, setId] = useState(discipline);
   const [teacherId, setTeacherId] = useState<number>();
   const [subjects, setSubjects] = useState<AdminDisciplineCard[]>([]);
@@ -32,9 +34,13 @@ export function AdminCreate({
   const [error, setError] = useState("");
 
   useEffect(() => {
+    window.scrollTo(0, 0);
     api.admin
       .disciplines()
-      .then((data) => setSubjects(data.disciplines))
+      .then(({ disciplines }) => {
+        setSubjects(disciplines);
+        setId((current) => current ?? disciplines[0]?.id);
+      })
       .catch(() => setError("Не удалось загрузить дисциплины"));
   }, []);
   useEffect(() => {
@@ -50,67 +56,49 @@ export function AdminCreate({
   }, [id]);
 
   return (
-    <>
-      <Breadcrumb
-        className="breadcrumb"
-        items={[
-          {
-            title: (
-              <Button type="link" onClick={close}>
-                Расписание пересдач
-              </Button>
-            ),
-          },
-          { title },
-        ]}
-      />
-      <div className="subject-page">
-        <div className="subject-heading">
-          <Button
-            type="text"
-            aria-label="К расписанию пересдач"
-            onClick={close}
-            icon={<ArrowLeft size={20} />}
+    <RetakeAssignmentForm
+      home={home}
+      back={{
+        to: pathname + (params.size ? "?" + params : ""),
+        label: "Расписание пересдач",
+        ariaLabel: "К расписанию пересдач",
+        state,
+        replace: true,
+      }}
+      loadError={error}
+      initialDate={date}
+      retakes={retakes}
+      disciplines={subjects}
+      disciplineId={id}
+      setDisciplineId={(value) => {
+        if (value === id) return;
+        setId(value);
+        setTeacherId(undefined);
+        setTeachers([]);
+        setError("");
+      }}
+      teacherId={teacherId}
+      teacherField={
+        <label>
+          Преподаватель
+          <Select
+            {...searchableFilterProps}
+            aria-label="Преподаватель"
+            disabled={!id}
+            value={teacherId}
+            onChange={setTeacherId}
+            options={teachers.map((t) => ({ value: t.id, label: t.full_name }))}
           />
-          <h1>{title}</h1>
-        </div>
-        {error && <Alert type="error" title={error} />}
-        <RetakeAssignmentForm
-          initialDate={date}
-          retakes={retakes}
-          disciplines={subjects}
-          disciplineId={id}
-          setDisciplineId={(value) => {
-            if (value === id) return;
-            setId(value);
-            setTeacherId(undefined);
-            setTeachers([]);
-            setError("");
-          }}
-          teacherId={teacherId}
-          teacherField={
-            <label>
-              Преподаватель
-              <Select
-                {...searchableFilterProps}
-                aria-label="Преподаватель"
-                disabled={!id}
-                value={teacherId}
-                onChange={setTeacherId}
-                options={teachers.map((t) => ({ value: t.id, label: t.full_name }))}
-              />
-            </label>
-          }
-          onSubmit={async (data) => {
-            if (!teacherId) return;
-            const entry = await api.admin.createRetake({
-              ...data,
-              responsible_teacher_id: teacherId,
-            });
-            saved(entry.date);
-          }}
-        />
-      </div>
-    </>
+        </label>
+      }
+      onSubmit={async (data) => {
+        if (!teacherId) return;
+        const entry = await api.admin.createRetake({
+          ...data,
+          responsible_teacher_id: teacherId,
+        });
+        saved(entry.date);
+      }}
+    />
   );
 }

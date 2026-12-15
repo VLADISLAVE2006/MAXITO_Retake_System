@@ -267,6 +267,11 @@ test("admin returns from the schedule to the selected tab", async (t) => {
   const sessions = p.getByRole("button", { name: "Пересдачи", exact: true });
   await sessions.click();
   await p.getByRole("button", { name: "Расписание", exact: true }).click();
+  await p.getByRole("button", { name: "Добавить пересдачу" }).click();
+  await p.getByRole("heading", { name: "Назначение пересдачи" }).waitFor();
+  await p.locator(".breadcrumb").getByRole("link", { name: "Мои пересдачи" }).click();
+  assert.equal(await sessions.getAttribute("aria-pressed"), "true");
+  await p.getByRole("button", { name: "Расписание", exact: true }).click();
   await p.getByLabel("Вернуться к моим пересдачам").click();
   assert.equal(await sessions.getAttribute("aria-pressed"), "true");
 });
@@ -282,8 +287,17 @@ test("admin assigns a retake from the schedule using the teacher calendar", asyn
       return { json: { ...retake, ...payload } };
     },
   });
+  await p.evaluate(() => window.scrollTo(0, 100));
   await p.getByRole("button", { name: "Добавить пересдачу" }).click();
   await p.getByRole("heading", { name: "Назначение пересдачи" }).waitFor();
+  assert.equal(await p.evaluate(() => window.scrollY), 0);
+  const links = p.locator(".breadcrumb").getByRole("link");
+  assert.deepEqual(await links.allTextContents(), ["Мои пересдачи", "Расписание пересдач"]);
+  assert.equal(await links.first().getAttribute("href"), "/admin/retakes");
+  assert.equal(
+    await links.last().getAttribute("href"),
+    "/admin/retakes/schedule?discipline=1&date=2026-12-17",
+  );
   await p.getByRole("combobox", { name: "Преподаватель" }).click();
   await p.getByText("Иванов", { exact: true }).click();
   await p.getByText("Пересдача уже назначена").waitFor();
