@@ -39,10 +39,10 @@ export function AdminSchedulePage() {
   if (creating && entries)
     return (
       <AdminCreate
+        home={back}
         retakes={rows}
         date={selectedDate}
         discipline={subject}
-        close={() => change("create", undefined)}
         saved={(date) => {
           showDate(date);
           reload();

@@ -6,7 +6,7 @@ import type {
   StudentStatistics,
 } from "./types";
 import { assessmentLabels } from "./assessment";
-import type { Retake, RetakeStatus } from "@/retakes";
+import type { Retake, RetakeCounts, RetakeStatus } from "@/retakes";
 import { formatTimeSlot, formatShortIsoDate, type Slot } from "@/schedule";
 
 export function retakeReadToSlot(retake: RetakeRead, debtId: number): Slot {
@@ -79,15 +79,11 @@ export function registrationToArchiveRetake(
   };
 }
 
-export function buildStudentSummary(
-  stats: StudentStatistics | null,
-  archivedCount: number,
-): Record<RetakeStatus, number> {
+export function buildStudentSummary(stats: StudentStatistics | null): RetakeCounts {
   if (!stats) {
-    return { closed: 0, blocked: 0, unbooked: 0, booked: 0 };
+    return { blocked: 0, unbooked: 0, booked: 0 };
   }
   return {
-    closed: archivedCount,
     blocked: stats.ineligible_debts,
     unbooked: Math.max(0, stats.eligible_debts - stats.registered_debts),
     booked: stats.registered_debts,
