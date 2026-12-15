@@ -1,0 +1,45 @@
+.admin-debts {
+  .summary-progress {
+    height: 38px;
+    gap: 2px;
+    justify-content: center;
+    align-items: stretch;
+    > div {
+      border-radius: 4px;
+    }
+    > span {
+      align-self: center;
+      font-size: 13px;
+      color: var(--text-main);
+    }
+  }
+  .admin-debt-legend {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin: 16px 4px 0;
+    > div {
+      border-left: 4px solid;
+      padding-left: 9px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    span {
+      color: var(--text-main);
+      font-weight: 400;
+    }
+    span:first-child {
+      display: block;
+      margin-bottom: 4px;
+    }
+  }
+  @media (max-width: 480px) {
+    .admin-debt-legend {
+      grid-template-columns: 1fr;
+      span:first-child {
+        display: inline-block;
+        margin: 0 10px 0 0;
+      }
+    }
+  }
+}

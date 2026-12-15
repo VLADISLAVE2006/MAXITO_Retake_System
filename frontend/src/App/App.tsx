@@ -1,3 +1,5 @@
+import { AdminRetakesPage } from "@/pages/AdminRetakesPage";
+import { AdminSchedulePage } from "@/pages/AdminSchedulePage";
 import { TeacherRetakesLayout } from "@/components/teacher/TeacherRetakesLayout";
 import { TeacherSubjectPage } from "@/pages/TeacherSubjectPage";
 import { TeacherRetakePage } from "@/pages/TeacherRetakePage";
@@ -152,7 +154,7 @@ function AppRoutes() {
   if (loading) {
     return (
       <>
-        <PortalHeader teacher={false} />
+        <PortalHeader />
         <main
           className="page shell"
           style={{ display: "grid", placeItems: "center", minHeight: 320 }}
@@ -166,7 +168,7 @@ function AppRoutes() {
   if (!user) {
     return (
       <>
-        <PortalHeader teacher={false} />
+        <PortalHeader />
         <main className="page shell">
           <LoginPage onLogin={login} />
         </main>
@@ -178,9 +180,19 @@ function AppRoutes() {
 
   return (
     <>
-      <PortalHeader teacher={isTeacher} student={user.full_name} onLogout={logout} />
+      <PortalHeader
+        retakesPath={user.role === "student" ? "/retakes" : "/" + user.role + "/retakes"}
+        student={user.full_name}
+        onLogout={logout}
+      />
       <main className="page shell">
-        {isTeacher ? (
+        {user.role === "admin" ? (
+          <Routes>
+            <Route path="/admin/retakes" element={<AdminRetakesPage />} />
+            <Route path="/admin/retakes/schedule/:sessionId?" element={<AdminSchedulePage />} />
+            <Route path="*" element={<Navigate to="/admin/retakes" replace />} />
+          </Routes>
+        ) : isTeacher ? (
           <Routes>
             <Route path="/teacher/retakes" element={<TeacherRetakesLayout />}>
               <Route index element={<TeacherRetakesPage />} />

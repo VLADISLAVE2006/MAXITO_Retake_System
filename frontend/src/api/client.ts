@@ -215,6 +215,8 @@ export const api = {
   },
 
   admin: {
+    participants: (id: number, options?: RequestOptions) =>
+      request<ParticipantRead[]>(`/admin/retakes/${id}/participants`, options),
     disciplines: (
       params: { status?: AdminDisciplineCard["status"] } = {},
       options?: RequestOptions,

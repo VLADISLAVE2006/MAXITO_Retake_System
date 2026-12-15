@@ -324,11 +324,15 @@ export interface AdminGroup {
   name: string;
 }
 export interface AdminCalendarRetake extends AdminRetakeResult {
+  building?: string | null;
   discipline_name: string;
   assessment_type: AssessmentType;
   groups: AdminGroup[];
 }
 export interface AdminDisciplineDetail extends DisciplineBase {
+  semester?: number | null;
+  sdo_url?: string | null;
+  closed_debts?: number;
   groups: string[];
   debts: AdminDebt[];
   retakes: AdminRetake[];

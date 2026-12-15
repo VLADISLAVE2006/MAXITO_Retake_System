@@ -11,11 +11,11 @@ const sections = [
 
 export function PortalHeader({
   student,
-  teacher,
+  retakesPath,
   onLogout,
 }: {
   student?: string;
-  teacher: boolean;
+  retakesPath?: string;
   onLogout?: () => void;
 }) {
   return (
@@ -36,7 +36,7 @@ export function PortalHeader({
             return to ? (
               <NavLink
                 className={({ isActive }) => (isActive ? "nav-item nav-current" : "nav-item")}
-                to={teacher ? "/teacher/retakes" : to}
+                to={retakesPath ?? to}
                 key={label}
               >
                 {content}
