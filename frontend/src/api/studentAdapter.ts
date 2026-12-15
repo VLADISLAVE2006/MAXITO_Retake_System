@@ -1,18 +1,23 @@
-import { formatTimeSlot } from "./session";
-import type { DebtRead, RegistrationRead, RetakeRead, StudentStatistics } from "./types";
+import type {
+  RecommendationItem,
+  DebtRead,
+  RegistrationRead,
+  RetakeRead,
+  StudentStatistics,
+} from "./types";
 import { assessmentLabels } from "./assessment";
 import type { Retake, RetakeStatus } from "@/retakes";
-import { formatShortIsoDate, type Slot } from "@/schedule";
+import { formatTimeSlot, formatShortIsoDate, type Slot } from "@/schedule";
 
-export function retakeReadToSlot(retake: RetakeRead): Slot {
+export function retakeReadToSlot(retake: RetakeRead, debtId: number): Slot {
   return {
     id: String(retake.id),
-    day: Number(retake.date.slice(8, 10)),
+    debtId,
+    conflict: retake.lesson_conflict,
     date: retake.date,
     timeLabel: formatTimeSlot(retake.time_slot),
-    course: retake.discipline_id,
     subject: retake.discipline_name,
-    kind: "ПЕР",
+
     period: retake.time_slot.para_number,
     room: retake.aud_number,
     teacher: retake.teacher_name,
@@ -30,6 +35,7 @@ export function debtToRetake(debt: DebtRead, registration?: RegistrationRead): R
 
   return {
     id: debt.id,
+    expired: debt.expired,
     courseId: debt.discipline_id,
     type: assessmentLabels[debt.assessment_type],
     subject: debt.discipline_name,
@@ -53,12 +59,15 @@ export function debtToRetake(debt: DebtRead, registration?: RegistrationRead): R
   };
 }
 
-export function registrationToArchiveRetake(registration: RegistrationRead): Retake {
+export function registrationToArchiveRetake(
+  registration: RegistrationRead,
+  debt?: DebtRead,
+): Retake {
   const { retake } = registration;
   return {
-    id: registration.student_debt_id,
+    id: registration.id,
     courseId: retake.discipline_id,
-    type: "ЭКЗ",
+    type: debt ? assessmentLabels[debt.assessment_type] : "—",
     subject: retake.discipline_name,
     status: "closed",
     teacher: retake.teacher_name,
@@ -83,4 +92,17 @@ export function buildStudentSummary(
     unbooked: Math.max(0, stats.eligible_debts - stats.registered_debts),
     booked: stats.registered_debts,
   };
+}
+
+export function planChanges(items: RecommendationItem[], registrations: RegistrationRead[]) {
+  const active = new Map(
+    registrations.filter((r) => r.status === "active").map((r) => [r.student_debt_id, r.id]),
+  );
+  return items
+    .filter((i) => i.action !== "keep")
+    .map((i) => ({
+      student_debt_id: i.student_debt_id,
+      day_retake_id: i.retake.id,
+      expected_registration_id: active.get(i.student_debt_id) ?? null,
+    }));
 }

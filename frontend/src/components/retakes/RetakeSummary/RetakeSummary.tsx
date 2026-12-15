@@ -12,7 +12,7 @@ export function RetakeSummary({ counts, onSchedule }: RetakeSummaryProps) {
 
   return (
     <section className="summary" aria-label="Сводка по пересдачам">
-      <ul className="summary-list">
+      <ul className="retake-grid">
         {Object.entries(counts).map(([key, count]) => {
           const status = retakeStatuses[key as RetakeStatus];
           return <SummaryRow key={key} {...status} count={count} total={total} />;

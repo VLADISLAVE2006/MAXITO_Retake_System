@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { Empty } from "antd";
-import { lessons, periods, type Lesson, type Slot } from "@/schedule";
+import { type Slot } from "@/schedule";
 import { LessonCard } from "../LessonCard";
 import { ScheduleBreak } from "../ScheduleBreak";
 import { ScheduleDateNavigation } from "../ScheduleDateNavigation";
@@ -17,27 +17,27 @@ export function ScheduleTimeline({
   onDay,
   onSlot,
 }: {
-  day: number;
+  day: string;
   entries: Slot[];
-  onDay: (day: number) => void;
+  onDay: (day: string) => void;
   onSlot?: (slot: Slot) => void;
 }) {
-  const items: (Lesson | Slot)[] = [
-    ...(lessons[day] ?? []),
-    ...entries.filter((slot) => slot.day === day),
-  ];
+  const items = entries.filter((s) => s.date === day);
   const groups = [...new Set(items.map(({ period }) => period))].sort((a, b) => a - b);
 
   return (
-    <section className="schedule-timeline" aria-label="Занятия и пересдачи на выбранную дату">
+    <section className="schedule-timeline" aria-label="Пересдачи на выбранную дату">
       <ScheduleDateNavigation day={day} onDay={onDay} />
       {groups.length === 0 && (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="На этот день занятий нет" />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="На этот день пересдач нет" />
       )}
       {groups.map((period, index) => {
         const previous = groups[index - 1];
-        const gap = previous ? minutes(periods[period][0]) - minutes(periods[previous][1]) : 0;
+        const before = items.find((i) => i.period === previous);
         const row = items.filter((item) => item.period === period);
+        const gap = before
+          ? minutes(row[0].timeLabel.split("–")[0]) - minutes(before.timeLabel.split("–")[1])
+          : 0;
         return (
           <Fragment key={period}>
             {gap > 0 && (
@@ -49,9 +49,9 @@ export function ScheduleTimeline({
             <div className={row.length > 1 ? "lesson-row overlap" : "lesson-row"}>
               {row.map((lesson) => (
                 <LessonCard
-                  key={"id" in lesson ? lesson.id : lesson.subject}
+                  key={lesson.debtId + "-" + lesson.id}
                   lesson={lesson}
-                  onSelect={onSlot && "id" in lesson ? () => onSlot(lesson) : undefined}
+                  onSelect={onSlot ? () => onSlot(lesson) : undefined}
                 />
               ))}
             </div>

@@ -1,41 +1,19 @@
-import { searchableFilterProps } from "@/components/retakes/RetakeStatusFilter/filterSelectProps";
-import { useEffect, useState, type ReactNode } from "react";
+import { StudentList, type StudentRow } from "@/components/retakes/StudentList";
+import { participantRow } from "@/components/retakes/StudentList/participantRow";
+import { useTeacherSubjectData } from "./useTeacherSubjectData";
+import type { ReactNode } from "react";
+import type { DisciplineRead, TeacherRetakeRead } from "@/api";
 import { Link, useParams } from "react-router";
 import { ArrowLeft } from "lucide-react";
-import { Alert, Breadcrumb, Card, ConfigProvider, Input, Select, Spin, Tag } from "antd";
-import {
-  ApiError,
-  api,
-  type DebtorRead,
-  type DisciplineRead,
-  type DisciplineStatistics,
-  type ParticipantRead,
-  type TeacherRetakeRead,
-} from "@/api";
-import { colors, statusFilterTheme } from "@/assets/theme";
+import { Alert, Breadcrumb, Card, Tag } from "antd";
+import { colors } from "@/assets/theme";
 import { assessmentLabels } from "@/api/assessment";
 import { formatIsoDateRu } from "@/schedule";
 import "@/pages/SubjectPage/SubjectPage.scss";
 import "@/components/retakes/SubjectOverview/SubjectOverview.scss";
 import "./TeacherSubjectView.scss";
 
-const statusColors: Record<string, string> = {
-  Записан: colors.booked,
-  "Нет допуска": colors.blocked,
-  "Не записан": colors.unbooked,
-  Отменена: colors.blocked,
-};
-
 const home = "/teacher/retakes";
-
-interface StudentRow {
-  key: string;
-  name: string;
-  fullName?: string;
-  group: string;
-  state: string;
-  points?: number;
-}
 
 export function TeacherSubjectView({
   discipline,
@@ -50,56 +28,19 @@ export function TeacherSubjectView({
 }) {
   const { subjectId } = useParams();
   const parent = `${home}/${subjectId}`;
-  const [debtors, setDebtors] = useState<DebtorRead[]>([]);
-  const [stats, setStats] = useState<DisciplineStatistics | null>(null);
-  const [participants, setParticipants] = useState<ParticipantRead[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError(null);
-
-    async function load() {
-      const [debtorList, disciplineStats, participantList] = await Promise.all([
-        api.teacher.debtors(discipline.id),
-        api.teacher.statistics(discipline.id),
-        selected ? api.teacher.participants(selected.id) : Promise.resolve([]),
-      ]);
-      if (!active) return;
-      setDebtors(debtorList);
-      setStats(disciplineStats);
-      setParticipants(participantList);
-    }
-
-    load()
-      .catch((err) => {
-        if (!active) return;
-        setError(err instanceof ApiError ? err.message : "Не удалось загрузить список студентов");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [discipline.id, selected]);
-
+  const { debtors, stats, participants, loading, error } = useTeacherSubjectData(
+    discipline.id,
+    selected?.id,
+  );
   const roster: StudentRow[] = selected
     ? participants
-        .filter((p) => p.status === "active" || selected.status === "cancelled")
-        .map((p) => ({
-          key: String(p.registration_id),
-          name: p.full_name,
-          group: p.group_name,
-          state: p.status === "cancelled" ? "Отменена" : "Записан",
-        }))
+        .filter((p) => p.status !== "cancelled" || selected.status === "cancelled")
+        .map(participantRow)
     : debtors.map((d) => ({
         key: String(d.debt_id),
         name: d.full_name,
         group: d.group_name,
-        state: !d.eligible ? "Нет допуска" : d.registered ? "Записан" : "Не записан",
+        state: !d.eligible ? "blocked" : d.registered ? "registered" : "unregistered",
         points: d.current_points,
       }));
 
@@ -131,7 +72,7 @@ export function TeacherSubjectView({
       <div className="subject-page">
         <div className="subject-heading">
           <Link
-            className="subject-back"
+            className="page-back"
             to={selected ? parent : home}
             aria-label={selected ? "К дисциплине" : "К моим пересдачам"}
           >
@@ -187,112 +128,5 @@ export function TeacherSubjectView({
         </div>
       </div>
     </>
-  );
-}
-
-export function StudentList({
-  roster,
-  selected,
-  stats,
-  loading,
-  unavailable,
-  count = roster.length,
-}: {
-  roster: StudentRow[];
-  selected: boolean;
-  stats?: DisciplineStatistics | null;
-  loading: boolean;
-  unavailable?: string;
-  count?: number;
-}) {
-  const groups = [...new Set(roster.map((s) => s.group))].sort();
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("Все");
-  const [group, setGroup] = useState("Все группы");
-
-  const visible = roster.filter(
-    (s) =>
-      (group === "Все группы" || s.group === group) &&
-      (status === "Все" || s.state === status) &&
-      (s.name + " " + (s.fullName ?? "")).toLowerCase().includes(search.trim().toLowerCase()),
-  );
-
-  return (
-    <section className="debtors">
-      <div className="schedule-card-line">
-        <h2>{selected ? "Список записанных" : "Список должников"}</h2>
-        <span>
-          {selected ? (
-            <>
-              Записалось <b>{count}</b> студентов
-            </>
-          ) : (
-            <>
-              Записано <b>{stats?.registered_debts ?? 0}</b> из {stats?.total_debts ?? 0}
-            </>
-          )}
-        </span>
-      </div>
-      <ConfigProvider theme={statusFilterTheme} componentDisabled={!!unavailable}>
-        <Input
-          allowClear
-          aria-label="Поиск студента"
-          placeholder="Поиск студента"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <div className="student-filters">
-          <Select
-            {...searchableFilterProps}
-            aria-label="Статус"
-            value={status}
-            onChange={setStatus}
-            options={["Все", ...new Set(roster.map((s) => s.state))].map((value) => ({
-              value,
-              label: value,
-            }))}
-          />
-          <Select
-            {...searchableFilterProps}
-            aria-label="Группа"
-            value={group}
-            onChange={setGroup}
-            options={["Все группы", ...groups].map((value) => ({ value, label: value }))}
-          />
-        </div>
-      </ConfigProvider>
-      {unavailable ? (
-        <p role="status">{unavailable}</p>
-      ) : loading ? (
-        <div style={{ display: "grid", placeItems: "center", padding: 24 }}>
-          <Spin />
-        </div>
-      ) : (
-        <>
-          <ul key={search + group + status} tabIndex={0} aria-label="Студенты">
-            {visible.map((s) => (
-              <li key={s.key}>
-                <div>
-                  <strong title={s.fullName}>{s.name}</strong>
-                  {s.group}
-                </div>
-                {!selected && (
-                  <div>
-                    <span>
-                      <i style={{ background: statusColors[s.state] ?? colors.unbooked }} />
-                      {s.state}
-                    </span>
-                    {s.state === "Нет допуска" && s.points !== undefined && (
-                      <small>Баллы {s.points}/10</small>
-                    )}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-          {!visible.length && <p role="status">Студенты не найдены</p>}
-        </>
-      )}
-    </section>
   );
 }

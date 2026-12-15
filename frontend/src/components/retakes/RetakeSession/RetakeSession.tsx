@@ -1,15 +1,18 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
-import { Alert, Button, Input, Modal, Progress, Select, Tag, ConfigProvider } from "antd";
-import { ApiError, api, type AdminRetakeResult, type TeacherRetakeRead } from "@/api";
-import { formatTimeSlot, useSession } from "@/api/session";
-import { colors, statusFilterTheme } from "@/assets/theme";
-import { searchableFilterProps } from "@/components/retakes/RetakeStatusFilter/filterSelectProps";
-import { formatIsoDateRu, shortName } from "@/schedule";
+import { Alert, Button, Modal, Progress, Tag } from "antd";
+import type { AdminRetakeResult, TeacherRetakeRead } from "@/api";
+import { colors } from "@/assets/theme";
+import { EditRetakeModal } from "./EditRetakeModal";
+import { useRetakeActions } from "./useRetakeActions";
+import { formatTimeSlot, formatIsoDateRu } from "@/schedule";
+import { shortName } from "@/utils/shortName";
 import "./RetakeSession.scss";
 
-type Session = AdminRetakeResult & { discipline_name: string };
-type Selected = Session & { building?: string | null } & Pick<
+type Session = Pick<AdminRetakeResult, "id" | "date" | "time_slot" | "aud_number" | "status"> & {
+  discipline_name: string;
+};
+type Selected = AdminRetakeResult &
+  Session & { building?: string | null } & Pick<
     TeacherRetakeRead,
     "elapsed" | "can_cancel" | "can_edit" | "load_warning"
   >;
@@ -92,33 +95,21 @@ export function RetakeSession({
 }: {
   selected: Selected;
   disciplineRetakes: Session[];
-  refresh: () => Promise<void> | void;
+  refresh: (updated: AdminRetakeResult) => Promise<void> | void;
   back: string;
   role: "admin" | "teacher";
 }) {
-  const navigate = useNavigate();
-  const { timeSlots } = useSession();
-  const [editing, setEditing] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [editSlotId, setEditSlotId] = useState<number>();
-
-  async function handleCancelRetake() {
-    setSubmitting(true);
-    setError(null);
-    try {
-      await api[role].cancelRetake(selected.id);
-      await refresh();
-      setCancelling(false);
-      void navigate(back, { replace: true });
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Не удалось отменить пересдачу");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
+  const {
+    editing,
+    setEditing,
+    cancelling,
+    setCancelling,
+    submitting,
+    error,
+    setError,
+    handleCancelRetake,
+    updateRetake,
+  } = useRetakeActions(selected, role, refresh, back);
   return (
     <>
       {(selected.can_edit || selected.can_cancel) && (
@@ -128,7 +119,6 @@ export function RetakeSession({
               type="primary"
               block
               onClick={() => {
-                setEditSlotId(selected.time_slot.id);
                 setError(null);
                 setEditing(true);
               }}
@@ -151,84 +141,15 @@ export function RetakeSession({
       )}
       <SessionInfo slot={selected} all={disciplineRetakes} />
 
-      <Modal
-        title="Изменить пересдачу"
-        open={editing}
-        destroyOnHidden
-        onCancel={() => setEditing(false)}
-        footer={null}
-      >
-        <form
-          className="add-date"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const data = new FormData(e.currentTarget);
-            const date = data.get("date");
-            const room = data.get("aud_number");
-            if (typeof date !== "string" || typeof room !== "string") return;
-            const audNumber = room.trim();
-            const projectedCount = Number(data.get("projected_count"));
-            const timeSlotId = editSlotId ?? selected.time_slot.id;
-            if (!date || !audNumber || !projectedCount) return;
-
-            setSubmitting(true);
-            setError(null);
-            api[role]
-              .updateRetake(selected.id, {
-                date,
-                time_slot_id: timeSlotId,
-                aud_number: audNumber,
-                projected_count: projectedCount,
-              })
-              .then(async () => {
-                await refresh();
-                setEditing(false);
-              })
-              .catch((err) => {
-                setError(err instanceof ApiError ? err.message : "Не удалось обновить пересдачу");
-              })
-              .finally(() => setSubmitting(false));
-          }}
-        >
-          <label>
-            Дата
-            <Input type="date" name="date" defaultValue={selected.date} required />
-          </label>
-          <label>
-            Пара
-            <ConfigProvider theme={statusFilterTheme}>
-              <Select
-                {...searchableFilterProps}
-                value={editSlotId ?? selected.time_slot.id}
-                onChange={setEditSlotId}
-                options={timeSlots.map((slot) => ({
-                  value: slot.id,
-                  label: `${slot.para_number} пара (${formatTimeSlot(slot)})`,
-                }))}
-              />
-            </ConfigProvider>
-          </label>
-          <label>
-            Аудитория
-            <Input name="aud_number" defaultValue={selected.aud_number} required maxLength={100} />
-          </label>
-          <label>
-            Вместимость
-            <Input
-              type="number"
-              name="projected_count"
-              defaultValue={selected.projected_count}
-              min={1}
-              required
-            />
-          </label>
-          {error && <Alert type="error" message={error} showIcon />}
-          <Button type="primary" htmlType="submit" loading={submitting}>
-            Сохранить
-          </Button>
-        </form>
-      </Modal>
-
+      {editing && (
+        <EditRetakeModal
+          selected={selected}
+          close={() => setEditing(false)}
+          submitting={submitting}
+          error={error}
+          updateRetake={updateRetake}
+        />
+      )}
       <Modal
         title="Отменить пересдачу?"
         open={cancelling}

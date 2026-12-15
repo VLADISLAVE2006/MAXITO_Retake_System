@@ -22,12 +22,16 @@ a:focus-visible {
   outline-offset: -4px;
 }
 
+.card-row,
 .schedule-card-line {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  flex-wrap: wrap;
   gap: 6px;
+}
+
+.schedule-card-line {
+  justify-content: space-between;
+  flex-wrap: wrap;
 }
 
 .ant-btn .ant-wave {
@@ -61,4 +65,55 @@ a:focus-visible {
 }
 .ant-select-open .select-chevron {
   transform: rotate(180deg);
+}
+
+.page-back {
+  display: inline-flex;
+  flex: 0 0 32px;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: inherit;
+}
+
+.page-back:hover {
+  background: var(--background-darker);
+}
+
+.retake-grid {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 16px;
+}
+
+.schedule-timeline {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.card-action::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+}
+
+a.card-action,
+a.card-action:hover {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.card-action:focus-visible {
+  outline: none;
+}
+
+a.card-action:focus-visible::after {
+  outline: 2px solid var(--accent-main);
+  outline-offset: 2px;
 }

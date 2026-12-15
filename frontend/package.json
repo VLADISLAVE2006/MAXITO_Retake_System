@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev",
+    "test:browser": "vp run build && node --test tests/flows.mjs",
     "build": "tsc -b && vp build",
     "lint": "vp lint",
     "preview": "vp preview",
@@ -29,6 +30,7 @@
     "@vitejs/devtools-vite": "^0.8.3",
     "@vitejs/plugin-react": "^6.3.0",
     "babel-plugin-react-compiler": "^1.0.0",
+    "playwright-core": "1.66.0",
     "sass": "^1.109.0",
     "typescript": "~7.0.2",
     "vite": "catalog:",

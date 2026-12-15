@@ -1,35 +1,28 @@
 import { Card, Tag } from "antd";
-import { lessonTime, type Lesson } from "@/schedule";
+import { type Slot } from "@/schedule";
 import { colors } from "@/assets/theme";
 import "./LessonCard.scss";
 
-const lessonColors = {
-  ЛК: colors.accent,
-  ПР: colors.booked,
-  ЛАБ: colors.lab,
-  ПЕР: colors.retake,
-};
-
-export function LessonCard({ lesson, onSelect }: { lesson: Lesson; onSelect?: () => void }) {
+export function LessonCard({ lesson, onSelect }: { lesson: Slot; onSelect?: () => void }) {
   return (
     <Card className="lesson-card">
-      <div className="lesson-header">
-        <Tag variant="solid" color={lessonColors[lesson.kind]}>
-          {lesson.kind}
+      <div className="card-row lesson-header">
+        <Tag variant="solid" color={colors.retake}>
+          ПЕР
         </Tag>
         <Tag variant="filled">{lesson.period} пара</Tag>
-        <span className="lesson-time">{lessonTime(lesson.period)}</span>
+        <span className="lesson-time">{lesson.timeLabel}</span>
       </div>
       <h3>
         {onSelect ? (
-          <button type="button" onClick={onSelect}>
+          <button className="card-action" type="button" onClick={onSelect}>
             {lesson.subject}
           </button>
         ) : (
           lesson.subject
         )}
       </h3>
-      <div className="lesson-footer">
+      <div className="card-row lesson-footer">
         <span>{lesson.room}</span>
         <span>{lesson.teacher}</span>
       </div>

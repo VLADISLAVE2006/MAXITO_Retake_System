@@ -1,17 +1,17 @@
-import type { DisciplineRead, AdminRetakeResult } from "@/api";
+import type { DisciplineRead } from "@/api";
+import { buildDashboard, type DashboardRetake } from "./dashboardUtils";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Breadcrumb, Button, Card, Empty, Modal, Tag } from "antd";
 import { Archive, CalendarCheck, Library, Users } from "lucide-react";
-import { formatTimeSlot } from "@/api/session";
 import { colors } from "@/assets/theme";
 import { StatusFilter } from "@/components/retakes/RetakeStatusFilter";
 import { SummaryRow } from "@/components/retakes/RetakeSummary/RetakeSummary";
 
 import { assessmentLabels } from "@/api/assessment";
-import { formatIsoDateRu } from "@/schedule";
+import { formatTimeSlot, formatIsoDateRu } from "@/schedule";
 import "@/components/retakes/RetakeCard/RetakeCard.scss";
-import "@/pages/RetakesPage/RetakesPage.scss";
+import "./Dashboard.scss";
 import "./RetakesDashboard.scss";
 
 type DisciplineFilter = "all" | "booked" | "noDates";
@@ -26,69 +26,45 @@ function groupSummary(groups: string[]) {
   return `${groups[0]} и ещё ${remaining} ${noun}`;
 }
 
-type DashboardRetake = AdminRetakeResult & { discipline_name: string; elapsed: boolean };
-
 export function RetakesDashboard({
   disciplines: disciplineList,
   retakes,
+  role,
   adminSummary,
+  sessionPath,
+  disciplinePath,
+  actionPath,
 }: {
   disciplines: DisciplineRead[];
   retakes: DashboardRetake[];
+  role: "admin" | "teacher";
   adminSummary?: React.ReactElement;
+  sessionPath: (item: DashboardRetake) => string;
+  disciplinePath: (id: number, next?: DashboardRetake) => string;
+  actionPath: string;
 }) {
-  const admin = Boolean(adminSummary);
-  function sessionPath(item: DashboardRetake) {
-    return admin
-      ? "/admin/retakes/schedule?date=" + item.date + "&discipline=" + item.discipline_id
-      : `/teacher/retakes/${item.discipline_id}/${item.id}`;
-  }
+  const admin = role === "admin";
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [filter, setFilter] = useState<DisciplineFilter>("all");
   const [params, setParams] = useSearchParams();
   const sessionsVisible = params.get("tab") === "sessions";
   const navigate = useNavigate();
 
-  const disciplineById = new Map(disciplineList.map((d) => [d.id, d]));
-  const scheduledRetakes = retakes.filter((r) => r.status === "scheduled");
-  const upcomingRetakes = scheduledRetakes.filter((r) => !r.elapsed);
-  const elapsedRetakes = scheduledRetakes.filter((r) => r.elapsed);
-  const disciplines = disciplineList.map((item) => {
-    const { upcoming_retakes, registered_count, projected_count } = item;
-    if (upcoming_retakes != null && registered_count != null && projected_count != null) {
-      return { ...item, upcoming_retakes, registered_count, projected_count };
-    }
-    const upcoming = upcomingRetakes.filter((r) => r.discipline_id === item.id);
-    return {
-      ...item,
-      upcoming_retakes: upcoming_retakes ?? upcoming.length,
-      registered_count:
-        registered_count ?? upcoming.reduce((total, r) => total + r.registered_count, 0),
-      projected_count:
-        projected_count ?? upcoming.reduce((total, r) => total + r.projected_count, 0),
-    };
-  });
-  const withDates = disciplines.filter((item) => item.upcoming_retakes > 0);
+  const {
+    disciplineById,
+    scheduledRetakes,
+    elapsedRetakes,
+    upcomingByDiscipline,
+    disciplines,
+    withDates,
+    sessionDays,
+  } = buildDashboard(disciplineList, retakes);
   const visibleDisciplines =
     filter === "all"
       ? disciplines
       : filter === "booked"
         ? withDates
         : disciplines.filter((item) => item.upcoming_retakes === 0);
-  const groupedByDate = new Map<string, typeof scheduledRetakes>();
-  for (const retake of upcomingRetakes) {
-    const list = groupedByDate.get(retake.date) ?? [];
-    list.push(retake);
-    groupedByDate.set(retake.date, list);
-  }
-  const sessionDays = [...groupedByDate.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([iso, entries]) => ({
-      iso,
-      date: formatIsoDateRu(iso),
-      entries: [...entries].sort((a, b) => a.time_slot.para_number - b.time_slot.para_number),
-    }));
-
   return (
     <>
       <Breadcrumb
@@ -99,7 +75,7 @@ export function RetakesDashboard({
       <div className="dashboard teacher-dashboard">
         <h1>Мои пересдачи</h1>
         <section className="summary" aria-label="Сводка по пересдачам">
-          <ul className="summary-list">
+          <ul className="retake-grid">
             <SummaryRow
               label={admin ? "Даты назначены" : "Дисциплин с датами"}
               count={withDates.length}
@@ -119,7 +95,7 @@ export function RetakesDashboard({
               type="primary"
               size="large"
               disabled={!admin && !disciplines.length}
-              onClick={() => void navigate(admin ? "schedule" : "new")}
+              onClick={() => void navigate(actionPath)}
             >
               {admin ? "Расписание" : "+ Добавить дату"}
             </Button>
@@ -193,8 +169,8 @@ export function RetakesDashboard({
                     const typeLabel = assessmentLabels[discipline?.assessment_type ?? "credit"];
                     return (
                       <Card key={item.id} className="retake-card booked">
-                        <div className="retake-details">
-                          <div className="retake-badges">
+                        <div className="schedule-card-line retake-details">
+                          <div className="card-row retake-badges">
                             <Tag
                               variant="solid"
                               color={typeLabel === "ЗАЧ" ? "#cc4c90" : colors.accent}
@@ -208,13 +184,13 @@ export function RetakesDashboard({
                           <span>{formatTimeSlot(item.time_slot)}</span>
                         </div>
                         <h3>
-                          <Link className="retake-card-link" to={sessionPath(item)}>
+                          <Link className="card-action" to={sessionPath(item)}>
                             {item.discipline_name}
                           </Link>
                         </h3>
-                        <div className="retake-footer">
+                        <div className="card-row retake-footer">
                           <span>{item.aud_number}</span>
-                          <span>
+                          <span className="card-row">
                             <Users size={16} />
                             {item.registered_count}/{item.projected_count}
                           </span>
@@ -235,17 +211,15 @@ export function RetakesDashboard({
           ) : (
             visibleDisciplines.map((item) => {
               const count = item.upcoming_retakes;
-              const next = admin
-                ? upcomingRetakes.find((r) => r.discipline_id === item.id)
-                : undefined;
+              const next = admin ? upcomingByDiscipline.get(item.id)?.[0] : undefined;
               const [status, color] = count
                 ? ["Запись", colors.booked]
                 : ["Нет дат", colors.blocked];
               const typeLabel = assessmentLabels[item.assessment_type];
               return (
                 <Card key={item.id} className="retake-card booked">
-                  <div className="retake-details">
-                    <div className="retake-badges">
+                  <div className="schedule-card-line retake-details">
+                    <div className="card-row retake-badges">
                       <Tag variant="solid" color={color}>
                         {status}
                       </Tag>
@@ -257,24 +231,18 @@ export function RetakesDashboard({
                   </div>
                   <h2>
                     <Link
-                      className="retake-card-link"
-                      to={
-                        admin
-                          ? next
-                            ? sessionPath(next)
-                            : "schedule?discipline=" + item.id
-                          : `/teacher/retakes/${item.id}`
-                      }
+                      className="card-action"
+                      to={disciplinePath(item.id, next)}
                       state={admin ? { disciplineName: item.name } : undefined}
                     >
                       {item.name}
                     </Link>
                   </h2>
-                  <div className="retake-footer">
+                  <div className="card-row retake-footer">
                     <span title={item.groups?.join(", ")}>
                       {item.groups ? groupSummary(item.groups) : "Группы не указаны"}
                     </span>
-                    <span>
+                    <span className="card-row">
                       <Users size={16} />
                       {item.registered_count}/{item.projected_count}
                     </span>

@@ -1,70 +1,105 @@
-import { Breadcrumb, Button, Card, Tag } from "antd";
+import { participantRow } from "@/components/retakes/StudentList/participantRow";
+import { useAdminSessionDetails } from "./useAdminSessionDetails";
+import { Alert, Spin, Breadcrumb, Button, Card, Tag } from "antd";
 import { ArrowLeft } from "lucide-react";
-import { Link } from "react-router";
-import {
-  api,
-  type AdminDisciplineDetail,
-  type ParticipantRead,
-  type AdminCalendarRetake as Entry,
-} from "@/api";
+import { Link, useParams, useLocation } from "react-router";
+import { api, type AdminRetakeResult, type AdminCalendarRetake as Entry } from "@/api";
 import { assessmentLabels } from "@/api/assessment";
 import { useEffect, useState } from "react";
-import { StudentList } from "@/components/teacher/TeacherSubjectView";
+import { StudentList } from "@/components/retakes/StudentList";
 import { colors } from "@/assets/theme";
-import { formatIsoDateRu, shortName } from "@/schedule";
+import { hasElapsed, formatIsoDateRu } from "@/schedule";
+import { shortName } from "@/utils/shortName";
 import { RetakeSession } from "@/components/retakes/RetakeSession";
+import "@/pages/SubjectPage/SubjectPage.scss";
+import "@/components/retakes/SubjectOverview/SubjectOverview.scss";
+import "@/components/teacher/TeacherSubjectView.scss";
 import "./AdminRetakePage.scss";
 
-export function AdminRetakePage({
-  entry,
-  rows,
-  refresh,
-  search,
-}: {
-  entry: Entry;
-  rows: Entry[];
-  refresh: () => void;
-  search: string;
-}) {
-  const [detail, setDetail] = useState<AdminDisciplineDetail | null>();
-  const [participants, setParticipants] = useState<ParticipantRead[] | null>();
+export function AdminRetakePage() {
+  const { sessionId } = useParams();
+  const { state, search } = useLocation();
+  const id = Number(sessionId);
+  return (
+    <AdminSession
+      key={id}
+      id={id}
+      initial={state?.entry?.id === id ? state.entry : undefined}
+      search={search}
+    />
+  );
+}
+function AdminSession({ id, initial, search }: { id: number; initial?: Entry; search: string }) {
+  const [entry, setEntry] = useState(initial);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     api.admin
-      .discipline(entry.discipline_id, { signal })
-      .then(setDetail)
+      .retake(id, { signal })
+      .then((value) => {
+        if (!signal.aborted) setEntry((old) => (old === initial ? value : old));
+      })
       .catch(() => {
-        if (!signal.aborted) setDetail(null);
+        if (!signal.aborted) setFailed(true);
       });
-    if (entry.registered_count > 0) {
-      api.admin
-        .participants(entry.id, { signal })
-        .then(setParticipants)
-        .catch(() => {
-          if (!signal.aborted) setParticipants(null);
-        });
-    }
     return () => controller.abort();
-  }, [entry.discipline_id, entry.id, entry.registered_count]);
+  }, [id, initial]);
+  if (failed && !entry)
+    return (
+      <Alert
+        type="error"
+        title="Не удалось загрузить пересдачу"
+        action={<Link to={"/admin/retakes/schedule" + search}>К расписанию</Link>}
+      />
+    );
+  if (!entry) return <Spin />;
+  const query = new URLSearchParams(search);
+  if (!query.has("date")) query.set("date", entry.date);
+  return (
+    <>
+      {failed && <Alert type="warning" title="Не удалось обновить данные пересдачи" />}
+      <SessionDetail
+        entry={entry}
+        search={"?" + query}
+        update={(updated) => setEntry({ ...entry, ...updated })}
+      />
+    </>
+  );
+}
+function SessionDetail({
+  entry,
+  search,
+  update,
+}: {
+  entry: Entry;
+  search: string;
+  update: (updated: AdminRetakeResult) => void;
+}) {
+  const { detail, participants } = useAdminSessionDetails(entry);
   const roster = (entry.registered_count ? (participants ?? []) : [])
     .filter((p) => p.status !== "cancelled")
     .map((p) => ({
-      key: String(p.registration_id),
+      ...participantRow(p),
       name: shortName(p.full_name),
       fullName: p.full_name,
-      group: p.group_name,
-      state: p.status === "archived" ? "В архиве" : "Записан",
     }));
   const back = "/admin/retakes/schedule" + search;
-  const sessions = rows.filter((r) => r.discipline_id === entry.discipline_id);
+  const sessions = [
+    ...(detail?.retakes ?? [])
+      .filter((r) => r.id !== entry.id && r.status === "scheduled")
+      .map((r) => ({ ...r, discipline_name: entry.discipline_name })),
+    entry,
+  ].sort(
+    (a, b) => a.date.localeCompare(b.date) || a.time_slot.para_number - b.time_slot.para_number,
+  );
   const now = Date.now();
   const editable =
+    entry.status === "scheduled" &&
     Date.parse(entry.date + "T" + entry.time_slot.start_time + "+03:00") - now >= 86400000;
-  const elapsed = Date.parse(entry.date + "T" + entry.time_slot.end_time + "+03:00") <= now;
+  const elapsed = hasElapsed(entry, now);
   const selected = {
     ...entry,
-
     elapsed,
     can_edit: editable,
     can_cancel: editable,
@@ -83,7 +118,7 @@ export function AdminRetakePage({
       />
       <div className="subject-page admin-retake">
         <div className="subject-heading">
-          <Link className="subject-back" to={back} aria-label="К расписанию пересдач">
+          <Link className="page-back" to={back} aria-label="К расписанию пересдач">
             <ArrowLeft size={20} />
           </Link>
           <h1>{title}</h1>
@@ -112,7 +147,7 @@ export function AdminRetakePage({
           </div>
           <div className="course-totals">
             <p>
-              Назначено пересдач <strong>{sessions.length}</strong>
+              Назначено пересдач <strong>{detail ? sessions.length : "—"}</strong>
             </p>
             <p>
               Всего задолженностей <strong>{detail?.debts?.length ?? "—"}</strong>
@@ -122,6 +157,7 @@ export function AdminRetakePage({
             </p>
           </div>{" "}
         </Card>
+        {detail === null && <Alert type="warning" title="Не удалось загрузить данные дисциплины" />}
         <div className="teacher-content session-content">
           <section className="teacher-dates">
             <RetakeSession
@@ -129,7 +165,9 @@ export function AdminRetakePage({
               role="admin"
               selected={selected}
               disciplineRetakes={sessions}
-              refresh={refresh}
+              refresh={(updated) => {
+                if (updated?.status === "scheduled") update(updated);
+              }}
               back={back}
             />
           </section>

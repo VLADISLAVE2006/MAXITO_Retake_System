@@ -1,3 +1,4 @@
+import { hasElapsed } from "@/schedule";
 import { useEffect, useState } from "react";
 import { Alert, Button, Spin } from "antd";
 import { api, type AdminDashboard, type AdminCalendarRetake } from "@/api";
@@ -94,10 +95,16 @@ export function AdminRetakesPage() {
   const now = Date.now();
   const retakes = entries.map((e) => ({
     ...e,
-    elapsed: Date.parse(e.date + "T" + e.time_slot.end_time + "+03:00") <= now,
+    elapsed: hasElapsed(e, now),
   }));
+  const sessionPath = (item: { date: string; discipline_id: number }) =>
+    `/admin/retakes/schedule?date=${item.date}&discipline=${item.discipline_id}`;
   return (
     <RetakesDashboard
+      role="admin"
+      actionPath="schedule"
+      sessionPath={sessionPath}
+      disciplinePath={(id, next) => (next ? sessionPath(next) : "schedule?discipline=" + id)}
       disciplines={dashboard.disciplines}
       retakes={retakes}
       adminSummary={<DebtSummary statistics={dashboard.statistics} />}

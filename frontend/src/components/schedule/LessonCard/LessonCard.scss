@@ -14,13 +14,6 @@
   padding: 14px;
 }
 
-.lesson-header,
-.lesson-footer {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .lesson-header {
   flex-wrap: wrap;
   font-size: 12px;
@@ -63,13 +56,6 @@
   font: inherit;
   text-align: start;
   cursor: pointer;
-}
-
-.lesson-card h3 button::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 16px;
 }
 
 .lesson-card h3 button:hover {

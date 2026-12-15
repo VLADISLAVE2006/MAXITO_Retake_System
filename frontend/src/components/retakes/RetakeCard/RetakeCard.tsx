@@ -9,23 +9,29 @@ export function RetakeCard({ entry }: { entry: Retake }) {
 
   return (
     <Card className={status === "booked" ? "retake-card booked" : "retake-card"}>
-      <div className="retake-details">
-        <div className="retake-badges">
+      <div className="schedule-card-line retake-details">
+        <div className="card-row retake-badges">
           <Tag className="status-tag" variant="solid" color={appearance.color}>
-            {appearance.badge}
+            {entry.expired ? "Срок истёк" : appearance.badge}
           </Tag>
-          <Tag className="type-tag" variant="filled">
-            {type}
-          </Tag>
+          {type !== "—" && (
+            <Tag className="type-tag" variant="filled">
+              {type}
+            </Tag>
+          )}
         </div>
         {slot && <time dateTime={slot.date}>{slot.label}</time>}
       </div>
       <h2>
-        <Link className="retake-card-link" to={`/retakes/${entry.id}`}>
-          {subject}
-        </Link>
+        {status === "closed" ? (
+          subject
+        ) : (
+          <Link className="card-action" to={`/retakes/${entry.id}`}>
+            {subject}
+          </Link>
+        )}
       </h2>
-      <div className="retake-footer">
+      <div className="card-row retake-footer">
         {slot && <span className="retake-room">{slot.room}</span>}
         <span className="teacher">{teacher}</span>
       </div>

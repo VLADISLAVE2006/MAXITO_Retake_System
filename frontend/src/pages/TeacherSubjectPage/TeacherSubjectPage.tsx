@@ -1,8 +1,9 @@
+import "@/components/retakes/RetakeCard/RetakeCard.scss";
 import { Link, useNavigate, useParams } from "react-router";
 import { Users } from "lucide-react";
 import { Button, Tag } from "antd";
 import type { TeacherRetakeRead } from "@/api";
-import { useTeacherContext } from "@/components/teacher/TeacherRetakesLayout";
+import { useTeacherContext } from "@/components/teacher/useTeacherContext";
 import { TeacherSubjectView } from "@/components/teacher/TeacherSubjectView";
 import { formatIsoDateRu } from "@/schedule";
 import "./TeacherSubjectPage.scss";
@@ -15,19 +16,19 @@ function DateCard({ slot, previous = false }: { slot: TeacherRetakeRead; previou
     >
       <div className="schedule-card-line">
         <h2>
-          <Link className="retake-card-link" to={String(slot.id)}>
+          <Link className="card-action" to={String(slot.id)}>
             {formatIsoDateRu(slot.date)}
           </Link>
         </h2>
         <Tag>{slot.time_slot.para_number} пара</Tag>
-        <span>
+        <span className="card-row">
           <Users size={16} />
           {slot.registered_count}/{slot.projected_count}
         </span>
       </div>
       <div className="schedule-card-line">
         <span>{slot.aud_number}</span>
-        <span>{slot.teacher_name}</span>
+        <span className="card-row">{slot.teacher_name}</span>
       </div>
     </section>
   );

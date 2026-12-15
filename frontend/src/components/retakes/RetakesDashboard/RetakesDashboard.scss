@@ -34,18 +34,7 @@
     border-color: var(--stroke-main);
   }
   .retake-footer span:last-child {
-    display: flex;
-    align-items: center;
-    gap: 6px;
     white-space: nowrap;
-  }
-}
-.debt-chart {
-  height: 38px;
-  gap: 2px;
-  border-radius: 6px;
-  span {
-    border-radius: 5px;
   }
 }
 .debt-legend {
@@ -174,9 +163,6 @@
   .retake-badges .type-tag {
     text-transform: none;
     font-weight: 500;
-  }
-  .retake-badges .session-number {
-    background: var(--background-darker);
   }
   .retake-footer span:first-child {
     color: var(--text-strong);

@@ -1,5 +1,5 @@
 import { Navigate, useParams } from "react-router";
-import { useTeacherContext } from "@/components/teacher/TeacherRetakesLayout";
+import { useTeacherContext } from "@/components/teacher/useTeacherContext";
 import { TeacherSubjectView } from "@/components/teacher/TeacherSubjectView";
 import { RetakeSession } from "@/components/retakes/RetakeSession";
 
@@ -18,7 +18,7 @@ export function TeacherRetakePage() {
         selected={selected}
         disciplineRetakes={disciplineRetakes}
         role="teacher"
-        refresh={refresh}
+        refresh={(updated) => refresh({ ...selected, ...updated })}
         back={back}
       />
     </TeacherSubjectView>

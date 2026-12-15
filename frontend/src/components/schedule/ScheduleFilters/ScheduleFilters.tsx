@@ -6,6 +6,8 @@ export interface ScheduleCourse {
   id: number;
   title: string;
   status: RetakeStatus;
+  expired?: boolean;
+  assessment: string;
 }
 
 export function ScheduleFilters({
@@ -21,7 +23,9 @@ export function ScheduleFilters({
   onSelect: (ids: number[]) => void;
   onKeep: (keep: boolean) => void;
 }) {
-  const available = courses.filter(({ status }) => status !== "blocked").map(({ id }) => id);
+  const available = courses
+    .filter(({ status, expired }) => !expired && status !== "blocked")
+    .map(({ id }) => id);
   const all = available.length > 0 && available.every((id) => selected.includes(id));
   return (
     <>
@@ -55,10 +59,11 @@ export function ScheduleFilters({
           className="schedule-options"
           aria-label="Дисциплины для пересдачи"
         >
-          {courses.map(({ id, title, status }) => (
-            <Checkbox key={id} value={id} disabled={status === "blocked"}>
+          {courses.map(({ id, title, status, expired }) => (
+            <Checkbox key={id} value={id} disabled={expired || status === "blocked"}>
               <span className="course-choice">
                 {title}
+                {expired ? " (срок истёк)" : ""}
                 {(status === "blocked" || status === "booked") && (
                   <span
                     className="status-dot"

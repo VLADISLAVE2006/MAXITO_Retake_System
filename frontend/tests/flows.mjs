@@ -1,0 +1,225 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { chromium } from "playwright-core";
+
+let browser;
+before(async () => {
+  browser = await chromium.launch({
+    channel: process.env.BROWSER_CHANNEL ?? (process.platform === "win32" ? "msedge" : "chromium"),
+  });
+});
+after(async () => browser?.close());
+
+const slot = { id: 7, para_number: 7, start_time: "19:20:00", end_time: "20:50:00" };
+const discipline = { id: 1, name: "Алгебра", assessment_type: "credit" };
+const debt = {
+  id: 41,
+  discipline_id: 1,
+  discipline_name: discipline.name,
+  assessment_type: "credit",
+  semester: 2,
+  eligible: true,
+  expired: false,
+  active_registration_id: null,
+  current_points: 20,
+};
+const retake = {
+  id: 9,
+  discipline_id: 1,
+  discipline_name: discipline.name,
+  assessment_type: "credit",
+  date: "2027-01-01",
+  time_slot: slot,
+  registered_count: 0,
+  projected_count: 5,
+  teacher_name: "Иванов Иван Иванович",
+  aud_number: "А-207",
+  status: "scheduled",
+  lesson_conflict: null,
+  groups: [],
+};
+const registration = { id: 23, student_debt_id: 41, day_retake_id: 9, status: "active", retake };
+
+async function open(t, role, path, handlers) {
+  const page = await browser.newPage();
+  const errors = [];
+  t.after(async () => {
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.setDefaultTimeout(5000);
+  await page.clock.setFixedTime(new Date("2026-12-15T12:00:00Z"));
+  await page.addInitScript(() => localStorage.setItem("retakes_access_token", "test"));
+  await page.route("**/*", (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin !== "http://localhost") return route.abort();
+    if (request.isNavigationRequest()) return route.fulfill({ path: "dist/index.html" });
+    if (url.pathname.startsWith("/assets/")) return route.fulfill({ path: "dist" + url.pathname });
+    const endpoint = url.pathname.replace(/^\/api\/v1\//, "");
+    if (endpoint === "auth/me") return route.fulfill({ json: { role, full_name: "Тест" } });
+    if (endpoint === "time-slots") return route.fulfill({ json: [slot] });
+    const name = request.method() + " " + endpoint.slice(role.length + 1);
+    if (!endpoint.startsWith(role + "/") || !Object.hasOwn(handlers, name)) {
+      errors.push(request.method() + " " + url.pathname);
+      return route.fulfill({ status: 404, json: {} });
+    }
+    const handler = handlers[name];
+    return route.fulfill(typeof handler === "function" ? handler(request, url) : { json: handler });
+  });
+  await page.goto("http://localhost" + path);
+  return page;
+}
+const student = {
+  "GET debts": [debt],
+  "GET statistics": { eligible_debts: 1, registered_debts: 0, ineligible_debts: 0 },
+  "GET registrations": [],
+};
+test("planner preserves the draft on conflict and applies the correct debt", async (t) => {
+  const writes = [];
+  let ids;
+  const p = await open(t, "student", "/retakes/schedule", {
+    ...student,
+    "GET registrations": () => ({ json: writes.length === 2 ? [registration] : [] }),
+    "GET recommendations": (_, url) => {
+      ids = url.searchParams.getAll("debt_ids");
+      return {
+        json: {
+          items: [{ student_debt_id: 41, action: "create", retake }],
+          unassigned_debt_ids: [],
+          timed_out: false,
+        },
+      };
+    },
+    "POST recommendations/apply": (req) => {
+      writes.push(req.postDataJSON());
+      return writes.length === 1
+        ? { status: 409, json: { detail: "Конфликт" } }
+        : { json: { registrations: [registration] } };
+    },
+    "GET debts/41/retakes": [retake, { ...retake, id: 10, date: "2027-02-01" }],
+  });
+  await p.getByText("Выбрать предметы").click();
+  await p
+    .getByText(/Алгебра/)
+    .first()
+    .click();
+  await p.getByText("Сформировать расписание").click();
+  await p.getByText("1 января 2027").waitFor();
+  assert.deepEqual(ids, ["41"]);
+  await p.getByText("Применить расписание").click();
+  await p.getByText("Конфликт").waitFor();
+  assert.equal(await p.locator(".schedule-summary-status").innerText(), "Черновик");
+  await p.getByText("Применить расписание").click();
+  await p.getByText("Применено", { exact: true }).waitFor();
+  const payload = {
+    items: [{ student_debt_id: 41, day_retake_id: 9, expected_registration_id: null }],
+  };
+  assert.deepEqual(writes, [payload, payload]);
+  await p.getByText("Вы записаны", { exact: true }).click();
+  await p.locator(".schedule-date-option").click();
+  await p.waitForURL("**/retakes/41?slot=10");
+  await p.locator(".date-nav").getByText("01.02").waitFor();
+});
+test("expired debts cannot be selected and archived credits do not link to active debts", async (t) => {
+  const p = await open(t, "student", "/retakes", {
+    ...student,
+    "GET debts": [{ ...debt, expired: true }],
+    "GET registrations": [{ ...registration, status: "archived" }],
+  });
+  await p.getByText("Архив пересдач").click();
+  const modal = p.getByRole("dialog");
+  await modal.getByText("ЗАЧ").waitFor();
+  assert.equal(await modal.getByRole("link").count(), 0);
+  await modal.getByText("Закрыть", { exact: true }).click();
+  await p.getByText("Сформировать расписание").click();
+  await p.getByText("Выбрать предметы").click();
+  assert.equal(
+    await p
+      .locator(".course-choice")
+      .first()
+      .locator("xpath=ancestor::label")
+      .locator("input")
+      .isDisabled(),
+    true,
+  );
+});
+test("expired session returns to login without demo credentials", async (t) => {
+  const p = await open(t, "student", "/retakes", {
+    ...student,
+    "GET debts": () => ({ status: 401, json: {} }),
+  });
+  await p.getByText("Вход в сервис пересдач").waitFor();
+  assert.equal(await p.locator(".login-demo").count(), 0);
+});
+test("teacher can select Sunday without advancing the week", async (t) => {
+  const p = await open(t, "teacher", "/teacher/retakes/new", {
+    "GET disciplines": [discipline],
+    "GET profile": { id: 2 },
+    "GET retakes": [],
+    "GET recommendations": (_, url) =>
+      url.searchParams.get("date") === "2026-12-20"
+        ? { status: 503, json: {} }
+        : {
+            json: {
+              total_debtors: 10,
+              available_debtors: 8,
+              unavailable_debtors: 2,
+              availability_percentage: 80,
+              conflict_reasons: {
+                time_slot_conflict: 2,
+                exam_conflict: 1,
+                daily_limit_conflict: 0,
+              },
+            },
+          },
+  });
+  await p.getByText(/8 из 10 \(80%\)/).waitFor();
+  await p.locator(".student-availability summary").click();
+  assert.match(await p.locator(".student-availability").innerText(), /Совпадение по времени — 2/);
+  const days = p.locator(".week-days button");
+  await days.last().click();
+  await p.getByText(/Не удалось оценить доступность/).waitFor();
+  assert.ok(await p.locator(".assignment button[type=submit]").isEnabled());
+  assert.equal(await days.first().textContent(), "пн14");
+  assert.equal(await days.last().getAttribute("aria-pressed"), "true");
+  await p.getByLabel("Следующая неделя").click();
+  assert.equal(await days.last().textContent(), "вс27");
+});
+test("admin opens a single session and sees the saved room from PATCH", async (t) => {
+  const p = await open(t, "admin", "/admin/retakes/schedule/9", {
+    "GET retakes/9": retake,
+    "GET disciplines/1": { ...discipline, debts: [], retakes: [retake] },
+    "PATCH retakes/9": (req) => ({
+      json: { ...retake, aud_number: req.postDataJSON().aud_number },
+    }),
+  });
+  await p.getByText("Изменить пересдачу", { exact: true }).click();
+  await p.locator("[name=aud_number]").fill("Б-222");
+  await p.getByText("Сохранить", { exact: true }).click();
+  await p.locator(".session-info").getByText("Б-222").waitFor();
+});
+
+test("teacher keeps the saved room when the list refresh fails", async (t) => {
+  let saved = false;
+  const session = { ...retake, can_edit: true, can_cancel: true, elapsed: false };
+  const p = await open(t, "teacher", "/teacher/retakes/1/9", {
+    "GET profile": { id: 2 },
+    "GET disciplines": [discipline],
+    "GET retakes": () =>
+      saved ? { status: 500, json: { detail: "Обновление недоступно" } } : { json: [session] },
+    "GET disciplines/1/debtors": [],
+    "GET disciplines/1/statistics": {},
+    "GET retakes/9/participants": [],
+    "PATCH retakes/9": (req) => {
+      saved = true;
+      return { json: { ...session, aud_number: req.postDataJSON().aud_number } };
+    },
+  });
+  await p.getByText("Изменить пересдачу", { exact: true }).click();
+  await p.locator("[name=aud_number]").fill("Б-222");
+  await p.getByText("Сохранить", { exact: true }).click();
+  await p.getByText("Обновление недоступно").waitFor();
+  assert.match(await p.locator(".session-info").innerText(), /Б-222/);
+});

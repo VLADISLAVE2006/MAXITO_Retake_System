@@ -44,6 +44,16 @@
     font-size: 14px;
     min-height: 52px;
   }
+  .student-availability {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-main);
+    summary {
+      cursor: pointer;
+      margin-top: 4px;
+      color: var(--accent-main);
+    }
+  }
   .week-title {
     font-size: 16px;
     font-weight: 600;

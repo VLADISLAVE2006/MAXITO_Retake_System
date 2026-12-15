@@ -5,7 +5,7 @@ import { RetakeList } from "@/components/retakes/RetakeList";
 import { RetakeSummary } from "@/components/retakes/RetakeSummary";
 import type { RetakeFilter } from "@/components/retakes/RetakeStatusFilter";
 import type { Retake, RetakeStatus } from "@/retakes";
-import "./RetakesPage.scss";
+import "@/components/retakes/RetakesDashboard/Dashboard.scss";
 
 interface RetakesPageProps {
   entries: Retake[];

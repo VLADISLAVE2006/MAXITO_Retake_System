@@ -1,18 +1,8 @@
+import type { TeacherOutletContext } from "./useTeacherContext";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Spin } from "antd";
-import { Navigate, Outlet, useOutletContext, useParams } from "react-router";
+import { Navigate, Outlet, useParams } from "react-router";
 import { ApiError, api, type DisciplineRead, type TeacherRetakeRead } from "@/api";
-
-export interface TeacherOutletContext {
-  teacherId: number | undefined;
-  disciplines: DisciplineRead[];
-  retakes: TeacherRetakeRead[];
-  refresh: () => Promise<void>;
-}
-
-export function useTeacherContext(): TeacherOutletContext {
-  return useOutletContext<TeacherOutletContext>();
-}
 
 export function TeacherRetakesLayout() {
   const { subjectId, sessionId } = useParams();
@@ -22,7 +12,18 @@ export function TeacherRetakesLayout() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (updated?: TeacherRetakeRead) => {
+    if (updated) {
+      const saved =
+        updated.status === "cancelled"
+          ? { ...updated, can_edit: false, can_cancel: false }
+          : updated;
+      setRetakes((rows) =>
+        rows.some((r) => r.id === updated.id)
+          ? rows.map((r) => (r.id === updated.id ? saved : r))
+          : [...rows, saved],
+      );
+    }
     setError(null);
     try {
       const [profile, disciplineList, retakeList] = await Promise.all([

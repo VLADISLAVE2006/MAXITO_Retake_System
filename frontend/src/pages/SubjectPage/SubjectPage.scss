@@ -14,19 +14,6 @@
   font-size: 22px;
   font-weight: 600;
 }
-.subject-back {
-  display: inline-flex;
-  flex: 0 0 32px;
-  min-height: 32px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  color: inherit;
-}
-.subject-back:hover {
-  background: var(--background-darker);
-}
-
 .subject-schedule {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -34,12 +21,6 @@
   margin: clamp(32px, 6vw, 80px) clamp(0px, 2vw, 27px) 0;
 }
 
-.subject-slots {
-  display: grid;
-  align-content: start;
-  gap: 10px;
-  min-width: 0;
-}
 .subject-slot-action {
   margin-bottom: 26px;
 }

@@ -128,13 +128,6 @@
   box-shadow: 0 4px 4px #0002;
   font-weight: 500;
   overflow-wrap: anywhere;
-  > div,
-  aside,
-  footer {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
   > div span {
     font-size: 12px;
     padding: 4px 8px;

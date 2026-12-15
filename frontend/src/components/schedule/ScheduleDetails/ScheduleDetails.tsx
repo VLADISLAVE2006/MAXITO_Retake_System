@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button, Card, Progress, Tag } from "antd";
 import { ChevronRight } from "lucide-react";
 import { Link } from "react-router";
-import { conflict, dateLabel, hasGap, lessonTime, slots, type Slot } from "@/schedule";
+import { formatIsoDateRu, type Slot } from "@/schedule";
+import { api } from "@/api";
+import { retakeReadToSlot } from "@/api/studentAdapter";
 import "./ScheduleDetails.scss";
 
 interface ScheduleDetailsProps {
   slot: Slot;
+  assessment?: string;
   entries: Slot[];
   bookings: Slot[];
   alternatives: boolean;
@@ -15,11 +18,12 @@ interface ScheduleDetailsProps {
 }
 
 function detailsPath(slot: Slot) {
-  return `/retakes/${slot.course}?${new URLSearchParams({ slot: slot.id })}`;
+  return `/retakes/${slot.debtId}?${new URLSearchParams({ slot: slot.id })}`;
 }
 
 export function ScheduleDetails({
   slot,
+  assessment,
   entries,
   bookings,
   alternatives,
@@ -27,27 +31,49 @@ export function ScheduleDetails({
   draft,
 }: ScheduleDetailsProps) {
   const [pending, setPending] = useState<Slot>();
-  const booked = bookings.some(({ id }) => id === slot.id);
-  const overlapping = conflict(slot);
+  const booked = bookings.some((b) => b.id === slot.id && b.debtId === slot.debtId);
+  const overlapping = slot.conflict;
   const otherRetake = entries.find(
     (other) =>
-      other.course !== slot.course && other.day === slot.day && other.period === slot.period,
+      other.debtId !== slot.debtId && other.date === slot.date && other.period === slot.period,
   );
   const percent = slot.capacity ? Math.round((slot.occupied / slot.capacity) * 100) : 0;
-  const dates = slots.filter(({ course, id }) => course === slot.course && id !== slot.id);
+  const [dates, setDates] = useState<Slot[] | null>();
+  useEffect(() => {
+    if (!alternatives) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    api.student
+      .availableRetakes(slot.debtId, { signal })
+      .then((rows) => {
+        if (!signal.aborted)
+          setDates(
+            rows
+              .filter((r) => String(r.id) !== slot.id)
+              .map((r) => retakeReadToSlot(r, slot.debtId)),
+          );
+      })
+      .catch(() => {
+        if (!signal.aborted) setDates(null);
+      });
+    return () => controller.abort();
+  }, [alternatives, slot.debtId, slot.id]);
   const info = [
-    ["Дата", `${dateLabel(slot.day)} 2026`],
-    ["Время", lessonTime(slot.period)],
+    ["Дата", formatIsoDateRu(slot.date) + " " + slot.date.slice(0, 4)],
+    ["Время", slot.timeLabel],
     ["Пара", `${slot.period} пара`],
     ["Аудитория", slot.room],
-    ["Корпус", "В-78"],
+
     ["Преподаватель", slot.teacher],
   ];
   const conditions = [
-    ["Пересечение", overlapping ? `${overlapping.subject} (${overlapping.kind})` : "Нет"],
+    [
+      "Пересечение",
+      overlapping
+        ? { lecture: "Лекция", practice: "Практика", laboratory: "Лабораторная" }[overlapping]
+        : "Нет",
+    ],
     ["Другие пересдачи", otherRetake?.subject ?? "Нет"],
-    ["Окно", hasGap(slot) ? "Есть" : "Нет"],
-    ["Другой корпус", "Нет"],
   ];
 
   function switchPanel(show: boolean) {
@@ -58,7 +84,7 @@ export function ScheduleDetails({
   return (
     <section className="schedule-details" aria-label="Детали пересдачи">
       <Card className="planner-card">
-        <Tag variant="filled">{slot.course === 3 ? "Зачёт" : "Экзамен"}</Tag>
+        <Tag variant="filled">{assessment ?? "Пересдача"}</Tag>
         <h2>{slot.subject}</h2>
         <div className="schedule-detail-controls" role="group" aria-label="Просмотр пересдачи">
           <Button
@@ -145,16 +171,20 @@ export function ScheduleDetails({
           </div>
         ) : (
           <>
-            {dates.length ? (
+            {dates === undefined ? (
+              <p>Загрузка…</p>
+            ) : dates === null ? (
+              <p role="alert">Не удалось загрузить даты</p>
+            ) : dates.length ? (
               <ul className="schedule-date-list">
                 {dates.map((option) => {
                   const content = (
                     <>
                       <span className="schedule-date-title">
-                        {dateLabel(option.day)} <ChevronRight size={14} aria-hidden="true" />
+                        {formatIsoDateRu(option.date)} <ChevronRight size={14} aria-hidden="true" />
                       </span>
                       <span>
-                        {lessonTime(option.period)} · {option.period} пара
+                        {option.timeLabel} · {option.period} пара
                       </span>
                     </>
                   );
@@ -180,7 +210,7 @@ export function ScheduleDetails({
             ) : (
               <p className="schedule-date-note">Других дат пока нет.</p>
             )}
-            {dates.length > 0 && (
+            {dates && dates.length > 0 && (
               <p className="schedule-date-note">Запись доступна в карточке пересдачи.</p>
             )}
           </>

@@ -7,7 +7,8 @@ import {
   type AdminDisciplineCard,
   type ReplacementTeacher,
 } from "@/api";
-import { useSession, formatTimeSlot } from "@/api/session";
+import { useSession } from "@/api/sessionContext";
+import { formatTimeSlot } from "@/schedule";
 
 export function AdminCreate({
   date,

@@ -1,13 +1,13 @@
 import { Link } from "react-router";
-import { Breadcrumb, Empty } from "antd";
+import { Alert, Breadcrumb, Empty, ConfigProvider } from "antd";
 import { ArrowLeft } from "lucide-react";
-import { buildSchedule, type Slot } from "@/schedule";
+import type { RegistrationRead } from "@/api";
 import { ScheduleBreak } from "@/components/schedule/ScheduleBreak";
 import { SlotCard } from "@/components/schedule/SlotCard";
 import { ScheduleDetails } from "@/components/schedule/ScheduleDetails";
 import { ScheduleFilters, type ScheduleCourse } from "@/components/schedule/ScheduleFilters";
 import { ScheduleTimeline } from "@/components/schedule/ScheduleTimeline";
-import type { useSchedulePlanner } from "./useSchedulePlanner";
+import { useSchedulePlanner } from "./useSchedulePlanner";
 import { ScheduleSummary } from "@/components/schedule/ScheduleSummary";
 import "./SchedulePage.scss";
 
@@ -15,47 +15,36 @@ const title = "Индивидуальное расписание";
 
 export function SchedulePage({
   courses,
-  bookings,
-  onApply,
-  planner,
+  registrations,
+  onApplied,
 }: {
   courses: ScheduleCourse[];
-  bookings: Slot[];
-  onApply: (entries: Slot[]) => void;
-  planner: ReturnType<typeof useSchedulePlanner>;
+  registrations: RegistrationRead[];
+  onApplied: (rows: RegistrationRead[]) => void;
 }) {
   const {
     phase,
-    setPhase,
     selected,
     setSelected,
     keep,
     setKeep,
-    draft,
-    setDraft,
     view,
     setView,
     alternatives,
     setAlternatives,
-  } = planner;
-  const ready = phase === "draft" || phase === "applied";
-  const entries = phase === "draft" ? draft : bookings;
-  const slot = view.slot;
-
-  function showSlot(next: Slot) {
-    setView({ day: next.day, slot: next });
-    setAlternatives(false);
-  }
-
-  function generate() {
-    const plan = buildSchedule(selected, bookings, keep);
-    const focus = plan.find((entry) => entry.id === slot.id) ?? plan[0];
-    if (!focus) return;
-    setDraft(plan);
-    showSlot(focus);
-    setPhase("draft");
-  }
-
+    busy,
+    error,
+    notice,
+    bookings,
+    entries,
+    slot,
+    showSlot,
+    choose,
+    generate,
+    apply,
+    canSubmit,
+  } = useSchedulePlanner(courses, registrations, onApplied);
+  const ready = (phase === "draft" || phase === "applied") && !!slot;
   return (
     <>
       <Breadcrumb
@@ -68,80 +57,89 @@ export function SchedulePage({
       />
       <div className="schedule-page">
         <div className="schedule-heading">
-          <Link className="schedule-back" to="/retakes" aria-label="Вернуться к моим пересдачам">
+          <Link className="page-back" to="/retakes" aria-label="Вернуться к моим пересдачам">
             <ArrowLeft size={20} aria-hidden="true" />
           </Link>
           <h1>{title}</h1>
         </div>
-        <div className="schedule-grid">
-          <div className="schedule-stack">
-            <ScheduleSummary
-              phase={phase}
-              entries={entries}
-              bookings={bookings}
-              canGenerate={selected.length > 0}
-              onSelectSubjects={() => setPhase("select")}
-              onGenerate={generate}
-              onApply={() => {
-                onApply(draft);
-                showSlot(draft.find((entry) => entry.id === slot.id) ?? draft[0]);
-                setPhase("applied");
-              }}
-            />
-            {phase === "select" && (
-              <ScheduleFilters
-                courses={courses}
-                selected={selected}
-                keep={keep}
-                onSelect={setSelected}
-                onKeep={setKeep}
-              />
-            )}
-            {ready &&
-              entries.map((entry, index) => {
-                const gap = index ? entry.day - entries[index - 1].day : 0;
-                return (
-                  <div key={entry.id} className="schedule-stack">
-                    {gap > 0 && (
-                      <ScheduleBreak
-                        label={gap === 1 ? "1 день" : gap < 5 ? `${gap} дня` : `${gap} дней`}
-                      />
-                    )}
-                    <SlotCard
-                      slot={entry}
-                      selected={entry.id === slot.id}
-                      onSelect={() => showSlot(entry)}
-                    />
-                  </div>
-                );
-              })}
-          </div>
-          {ready ? (
-            <>
-              <ScheduleTimeline
-                day={view.day}
-                entries={[...entries.filter((entry) => entry.course !== slot.course), slot]}
-                onDay={(day) => setView({ ...view, day })}
-                onSlot={(entry) => showSlot(entry)}
-              />
-              <ScheduleDetails
-                key={slot.id}
-                slot={slot}
+        <ConfigProvider componentDisabled={busy}>
+          <div className="schedule-grid" aria-busy={busy}>
+            <div className="schedule-stack">
+              <ScheduleSummary
+                phase={phase}
                 entries={entries}
                 bookings={bookings}
-                alternatives={alternatives}
-                onAlternatives={setAlternatives}
-                draft={phase === "draft"}
+                canGenerate={canSubmit}
+                onSelectSubjects={choose}
+                onGenerate={generate}
+                onApply={apply}
               />
-            </>
-          ) : (
-            <Empty
-              className="planner-empty"
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description="Нет расписания"
-            />
-          )}
-        </div>
+              {busy && (
+                <p role="status">{phase === "draft" ? "Сохраняем записи…" : "Подбираем даты…"}</p>
+              )}
+              {error && <Alert type="error" title={error} />}
+              {notice && <Alert type="info" title={notice} />}
+              {selected.length > 50 && (
+                <Alert type="warning" title="Выберите до 50 задолженностей" />
+              )}
+              {phase === "select" && (
+                <ScheduleFilters
+                  courses={courses}
+                  selected={selected}
+                  keep={keep}
+                  onSelect={setSelected}
+                  onKeep={setKeep}
+                />
+              )}
+              {ready &&
+                entries.map((entry, index) => {
+                  const gap = index
+                    ? (Date.parse(entry.date) - Date.parse(entries[index - 1].date)) / 86400000
+                    : 0;
+                  return (
+                    <div key={entry.debtId} className="schedule-stack">
+                      {gap > 0 && (
+                        <ScheduleBreak
+                          label={gap === 1 ? "1 день" : gap < 5 ? `${gap} дня` : `${gap} дней`}
+                        />
+                      )}
+                      <SlotCard
+                        slot={entry}
+                        selected={entry.debtId === slot.debtId}
+                        onSelect={() => showSlot(entry)}
+                      />
+                    </div>
+                  );
+                })}
+            </div>
+            {ready ? (
+              <>
+                <ScheduleTimeline
+                  day={view?.day ?? slot.date}
+                  entries={entries}
+                  onDay={(day) => setView({ debtId: slot.debtId, day })}
+                  onSlot={(entry) => showSlot(entry)}
+                />
+                <ScheduleDetails
+                  key={slot.debtId + "-" + slot.id}
+                  assessment={courses.find((c) => c.id === slot.debtId)?.assessment}
+                  slot={slot}
+                  entries={entries}
+                  bookings={bookings}
+                  alternatives={alternatives}
+                  onAlternatives={setAlternatives}
+                  draft={phase === "draft"}
+                />
+              </>
+            ) : (
+              <Empty
+                className="planner-empty"
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="Нет расписания"
+              />
+            )}
+          </div>
+        </ConfigProvider>
       </div>
     </>
   );

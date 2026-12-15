@@ -1,6 +1,6 @@
 import { Button, Card, Tag } from "antd";
 import { colors } from "@/assets/theme";
-import { conflict, type SchedulePhase, type Slot } from "@/schedule";
+import { type SchedulePhase, type Slot } from "@/schedule";
 import "./ScheduleSummary.scss";
 
 interface ScheduleSummaryProps {
@@ -31,9 +31,10 @@ export function ScheduleSummary({
 }: ScheduleSummaryProps) {
   const draft = phase === "draft";
   const applied = phase === "applied";
-  const intersections = entries.map(conflict).filter(Boolean);
-  const transfers = bookings.filter((booking) =>
-    entries.some((entry) => entry.course === booking.course && entry.id !== booking.id),
+  const intersections = entries.map((e) => e.conflict).filter(Boolean);
+  const byDebt = new Map(entries.map((e) => [e.debtId, e.id]));
+  const transfers = bookings.filter(
+    (b) => byDebt.has(b.debtId) && byDebt.get(b.debtId) !== b.id,
   ).length;
   const total = entries.length;
   const metrics = [
@@ -50,7 +51,7 @@ export function ScheduleSummary({
     },
     {
       label: "Лекции",
-      count: intersections.filter((lesson) => lesson?.kind === "ЛК").length,
+      count: intersections.filter((lesson) => lesson === "lecture").length,
       total,
       description: "Пересдачи пересекаются с лекциями",
     },
@@ -103,7 +104,7 @@ export function ScheduleSummary({
           </Button>
         )}
         {draft && (
-          <Button type="primary" block onClick={onApply}>
+          <Button type="primary" block onClick={onApply} disabled={!canGenerate}>
             Применить расписание
           </Button>
         )}
@@ -124,7 +125,7 @@ export function ScheduleSummary({
         <p className="schedule-summary-caption">
           {applied
             ? "При пересчёте будет сформировано новое расписание. Текущие записи сохранятся до подтверждения."
-            : "При применении система запишет вас на все выбранные пересдачи."}
+            : "При применении будут сохранены только даты из черновика."}
         </p>
       )}
     </Card>

@@ -15,17 +15,7 @@
   padding: 16px 14px;
 }
 
-.retake-details,
-.retake-badges,
-.retake-footer {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .retake-details {
-  flex-wrap: wrap;
-  justify-content: space-between;
   min-height: 23px;
 }
 
@@ -86,22 +76,4 @@
 
 .retake-card {
   position: relative;
-}
-.retake-card-link,
-.retake-card-link:hover {
-  color: inherit;
-  text-decoration: none;
-}
-.retake-card-link::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 16px;
-}
-.retake-card-link:focus-visible {
-  outline: none;
-}
-.retake-card-link:focus-visible::after {
-  outline: 2px solid var(--accent-main);
-  outline-offset: 2px;
 }

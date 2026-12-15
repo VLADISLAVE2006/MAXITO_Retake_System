@@ -1,15 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useSubjectRegistration } from "./useSubjectRegistration";
 import { Alert, Breadcrumb, Button, Empty, Modal, Result, Space, Spin } from "antd";
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { ApiError, api, type RegistrationRead, type RetakeRead } from "@/api";
-import { formatTimeSlot } from "@/api/session";
-import { retakeReadToSlot } from "@/api/studentAdapter";
+import type { RegistrationRead, RetakeRead } from "@/api";
 import { SubjectOverview } from "@/components/retakes/SubjectOverview";
 import { ScheduleTimeline } from "@/components/schedule/ScheduleTimeline";
 import { SlotCard } from "@/components/schedule/SlotCard";
 import type { Retake } from "@/retakes";
-import { formatIsoDateRu, hasGap } from "@/schedule";
+import { formatIsoDateRu } from "@/schedule";
 import "./SubjectPage.scss";
 
 interface SubjectPageProps {
@@ -31,7 +30,7 @@ function retakeNote(retake: RetakeRead): string {
   if (retake.load_warning) {
     return "Высокая нагрузка на слот";
   }
-  return hasGap(retakeReadToSlot(retake)) ? "Окно между пересдачей и парами" : "Без пересечений";
+  return "Без пересечений";
 }
 
 export function SubjectPage({ entries, registrations, onRefresh }: SubjectPageProps) {
@@ -69,89 +68,32 @@ function SubjectDetails({
   onRefresh: () => Promise<void>;
 }) {
   const [searchParams] = useSearchParams();
-  const [available, setAvailable] = useState<RetakeRead[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    available,
+    loading,
+    submitting,
+    error,
+    activeReg,
+    bookingSlot,
+    allOptions,
+    handleBookOrTransfer,
+    handleCancel,
+  } = useSubjectRegistration(entry.id, registrations, onRefresh);
   const [selectedId, setSelectedId] = useState<string>();
-  const [viewedDay, setViewedDay] = useState<number>();
+  const [viewedDay, setViewedDay] = useState<string>();
   const [moving, setMoving] = useState(false);
-
-  const activeReg = registrations.find(
-    (reg) => reg.student_debt_id === entry.id && reg.status === "active",
-  );
-
-  const loadRetakes = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const list = await api.student.availableRetakes(entry.id);
-      setAvailable(list);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Не удалось загрузить даты пересдачи");
-    } finally {
-      setLoading(false);
-    }
-  }, [entry.id]);
-
-  useEffect(() => {
-    void loadRetakes();
-  }, [loadRetakes]);
-
-  const bookingSlot = activeReg ? retakeReadToSlot(activeReg.retake) : undefined;
-  const optionSlots = available.map(retakeReadToSlot);
-  // Include active booking in options if it is no longer in availableRetakes (e.g. already started)
-  const allOptions =
-    bookingSlot && !optionSlots.some((slot) => slot.id === bookingSlot.id)
-      ? [bookingSlot, ...optionSlots]
-      : optionSlots;
-
   const focused =
     allOptions.find((slot) => slot.id === (selectedId ?? searchParams.get("slot"))) ??
     bookingSlot ??
     allOptions[0];
-  const day = viewedDay ?? focused?.day;
+  const day = viewedDay ?? focused?.date;
   const slotForDay =
-    bookingSlot?.day === viewedDay
+    bookingSlot?.date === viewedDay
       ? bookingSlot
-      : allOptions.find((slot) => slot.day === viewedDay);
+      : allOptions.find((slot) => slot.date === viewedDay);
   const selected = viewedDay === undefined ? focused : slotForDay;
   const alreadyBooked = selected !== undefined && selected.id === bookingSlot?.id;
-  const disabled = !selected || entry.status === "blocked" || submitting;
-
-  async function handleBookOrTransfer(targetRetakeId: number) {
-    setSubmitting(true);
-    setError(null);
-    try {
-      if (activeReg) {
-        await api.student.registrations.transfer(activeReg.id, { day_retake_id: targetRetakeId });
-      } else {
-        await api.student.registrations.create({
-          student_debt_id: entry.id,
-          day_retake_id: targetRetakeId,
-        });
-      }
-      await Promise.all([onRefresh(), loadRetakes()]);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Не удалось выполнить запись");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleCancel() {
-    if (!activeReg) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      await api.student.registrations.cancel(activeReg.id);
-      await Promise.all([onRefresh(), loadRetakes()]);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Не удалось отменить запись");
-    } finally {
-      setSubmitting(false);
-    }
-  }
+  const disabled = !selected || entry.expired || entry.status === "blocked" || submitting;
 
   return (
     <>
@@ -165,7 +107,7 @@ function SubjectDetails({
       />
       <div className="subject-page">
         <div className="subject-heading">
-          <Link className="subject-back" to="/retakes" aria-label="Вернуться к моим пересдачам">
+          <Link className="page-back" to="/retakes" aria-label="Вернуться к моим пересдачам">
             <ArrowLeft size={20} aria-hidden="true" />
           </Link>
           <h1>{entry.subject}</h1>
@@ -178,8 +120,16 @@ function SubjectDetails({
           </div>
         ) : day !== undefined ? (
           <div className="subject-schedule">
-            <ScheduleTimeline day={day} entries={selected ? [selected] : []} onDay={setViewedDay} />
-            <section className="subject-slots" aria-label="Варианты пересдачи">
+            <ScheduleTimeline
+              day={day}
+              entries={allOptions}
+              onSlot={(s) => {
+                setViewedDay(undefined);
+                setSelectedId(s.id);
+              }}
+              onDay={setViewedDay}
+            />
+            <section className="schedule-timeline" aria-label="Варианты пересдачи">
               <div className="subject-slot-action">
                 {alreadyBooked ? (
                   <Space orientation="vertical" style={{ width: "100%" }} size="small">
@@ -230,9 +180,11 @@ function SubjectDetails({
             className="subject-empty"
             image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={
-              entry.status === "blocked"
-                ? "Даты станут доступны после набора порога"
-                : "Нет доступных дат пересдачи"
+              entry.expired
+                ? "Срок записи истёк"
+                : entry.status === "blocked"
+                  ? "Даты станут доступны после набора порога"
+                  : "Нет доступных дат пересдачи"
             }
           />
         )}
@@ -251,9 +203,7 @@ function SubjectDetails({
           }}
         >
           <p>
-            Перенести пересдачу на{" "}
-            {selected.date ? formatIsoDateRu(selected.date) : `${selected.day} декабря`},{" "}
-            {selected.timeLabel ?? (activeReg ? formatTimeSlot(activeReg.retake.time_slot) : "")}?
+            Перенести пересдачу на {formatIsoDateRu(selected.date)}, {selected.timeLabel}?
           </p>
         </Modal>
       )}

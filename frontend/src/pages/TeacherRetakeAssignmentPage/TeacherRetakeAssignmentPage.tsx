@@ -1,13 +1,14 @@
-import { Fragment, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import "@/pages/SubjectPage/SubjectPage.scss";
+import { Fragment } from "react";
+import { Link, useParams } from "react-router";
+import { StudentAvailability } from "./StudentAvailability";
+import { useRetakeAssignment } from "./useRetakeAssignment";
 import { Alert, Breadcrumb, Button, ConfigProvider, Input, Select, Tag } from "antd";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
-import { ApiError, api } from "@/api";
-import { formatTimeSlot, useSession } from "@/api/session";
+import { searchableFilterProps } from "@/components/retakes/RetakeStatusFilter/filterSelectProps";
 import { statusFilterTheme } from "@/assets/theme";
 import { ScheduleBreak } from "@/components/schedule/ScheduleBreak";
-import { useTeacherContext } from "@/components/teacher/TeacherRetakesLayout";
-import { formatIsoDateRu } from "@/schedule";
+import { formatTimeSlot, addDaysIso, weekDates, formatIsoDateRu } from "@/schedule";
 import "@/components/schedule/LessonCard/LessonCard.scss";
 import "./TeacherRetakeAssignmentPage.scss";
 
@@ -15,31 +16,30 @@ const home = "/teacher/retakes";
 const title = "Назначение пересдачи";
 const weekdays = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"];
 
-function addDaysIso(baseIso: string, offset: number): string {
-  const [y, m, d] = baseIso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + offset)).toISOString().slice(0, 10);
-}
-
 export function TeacherRetakeAssignmentPage() {
   const { subjectId } = useParams();
-  const { teacherId, disciplines, retakes, refresh } = useTeacherContext();
-  const { timeSlots } = useSession();
-  const navigate = useNavigate();
-
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const [disciplineId, setDisciplineId] = useState<number>(
-    Number(subjectId) || disciplines[0]?.id || 0,
-  );
-  const [audNumber, setAudNumber] = useState("А-219");
-  const [projectedCount, setProjectedCount] = useState(30);
-  const [offset, setOffset] = useState(2);
-  const [timeSlotId, setTimeSlotId] = useState<number>(() => timeSlots[0]?.id ?? 1);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const week = Math.floor(offset / 7);
-  const date = addDaysIso(todayIso, offset);
-  const selectedSlot = timeSlots.find((s) => s.id === timeSlotId) ?? timeSlots[0];
+  const {
+    disciplines,
+    timeSlots,
+    disciplineId,
+    setDisciplineId,
+    audNumber,
+    setAudNumber,
+    projectedCount,
+    setProjectedCount,
+    date,
+    setDate,
+    setTimeSlotId,
+    submitting,
+    error,
+    tomorrow,
+    selectedSlot,
+    myRetakes,
+    occupiedSlotIds,
+    handleSubmit,
+    canSubmit,
+  } = useRetakeAssignment(subjectId);
+  const week = weekDates(date);
   const currentDiscipline = disciplines.find((d) => d.id === disciplineId);
   const parent = `${home}/${disciplineId}`;
   const month = new Date(`${date}T00:00:00Z`).toLocaleString("ru", {
@@ -47,34 +47,6 @@ export function TeacherRetakeAssignmentPage() {
     timeZone: "UTC",
   });
   const year = date.slice(0, 4);
-
-  const myRetakes = retakes.filter(
-    (r) => r.responsible_teacher_id === teacherId && r.status === "scheduled",
-  );
-  const occupiedSlotIds = new Set(
-    myRetakes.filter((r) => r.date === date).map((r) => r.time_slot.id),
-  );
-
-  async function handleSubmit() {
-    if (!selectedSlot || !disciplineId || !audNumber.trim()) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      const created = await api.teacher.createRetake({
-        discipline_id: disciplineId,
-        date,
-        time_slot_id: selectedSlot.id,
-        aud_number: audNumber.trim(),
-        projected_count: projectedCount,
-      });
-      await refresh();
-      void navigate(`${parent}/${created.id}`, { replace: true });
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Не удалось назначить пересдачу");
-    } finally {
-      setSubmitting(false);
-    }
-  }
 
   return (
     <>
@@ -93,7 +65,7 @@ export function TeacherRetakeAssignmentPage() {
           <Link
             to={subjectId ? parent : home}
             aria-label={subjectId ? "К дисциплине" : "К моим пересдачам"}
-            className="subject-back"
+            className="page-back"
           >
             <ArrowLeft size={20} />
           </Link>
@@ -111,7 +83,7 @@ export function TeacherRetakeAssignmentPage() {
               <label>
                 Дисциплина
                 <Select
-                  size="large"
+                  {...searchableFilterProps}
                   aria-label="Дисциплина"
                   value={disciplineId}
                   onChange={setDisciplineId}
@@ -156,17 +128,20 @@ export function TeacherRetakeAssignmentPage() {
                   )}
                 </output>
               </label>
-              <Button
-                type="primary"
-                htmlType="submit"
-                loading={submitting}
-                disabled={
-                  !disciplineId ||
-                  !selectedSlot ||
-                  !audNumber.trim() ||
-                  occupiedSlotIds.has(selectedSlot.id)
-                }
-              >
+              {currentDiscipline &&
+                selectedSlot &&
+                date >= tomorrow &&
+                !occupiedSlotIds.has(selectedSlot.id) && (
+                  <div className="student-availability" aria-live="polite">
+                    <StudentAvailability
+                      key={`${disciplineId}-${date}-${selectedSlot.id}`}
+                      disciplineId={disciplineId}
+                      date={date}
+                      slotId={selectedSlot.id}
+                    />
+                  </div>
+                )}
+              <Button type="primary" htmlType="submit" loading={submitting} disabled={!canSubmit}>
                 Назначить пересдачу
               </Button>
             </form>
@@ -176,30 +151,32 @@ export function TeacherRetakeAssignmentPage() {
               <Button
                 type="text"
                 aria-label="Предыдущая неделя"
-                disabled={!week}
+                disabled={week[0] <= tomorrow}
                 icon={<ChevronLeft size={18} />}
-                onClick={() => setOffset(Math.max(1, offset - 7))}
+                onClick={() =>
+                  setDate(addDaysIso(date, -7) < tomorrow ? tomorrow : addDaysIso(date, -7))
+                }
               />
               {month[0].toUpperCase() + month.slice(1)} {year}
               <Button
                 type="text"
                 aria-label="Следующая неделя"
                 icon={<ChevronRight size={18} />}
-                onClick={() => setOffset(offset + 7)}
+                onClick={() => setDate(addDaysIso(date, 7))}
               />
             </div>
             <div className="week-days">
               {weekdays.map((name, i) => {
-                const n = week * 7 + i + 1;
-                const d = addDaysIso(todayIso, n);
+                const d = week[i];
                 const hasRetakes = myRetakes.some((r) => r.date === d);
                 return (
                   <button
                     key={name}
                     type="button"
                     aria-label={formatIsoDateRu(d)}
-                    aria-pressed={n === offset}
-                    onClick={() => setOffset(n)}
+                    disabled={d < tomorrow}
+                    aria-pressed={date === d}
+                    onClick={() => setDate(d)}
                   >
                     {name}
                     <strong>{Number(d.slice(-2))}</strong>

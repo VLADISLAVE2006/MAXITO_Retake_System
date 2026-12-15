@@ -100,17 +100,3 @@
     font-size: 19px;
   }
 }
-
-.schedule-back {
-  display: inline-flex;
-  flex: 0 0 32px;
-  min-height: 32px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  color: inherit;
-}
-
-.schedule-back:hover {
-  background: var(--background-darker);
-}

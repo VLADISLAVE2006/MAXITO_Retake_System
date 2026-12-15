@@ -33,7 +33,7 @@ export function RetakeList({
         </div>
       )}
       {visible.length ? (
-        <ul className="retake-items">
+        <ul className="retake-grid">
           {visible.map((entry) => (
             <li key={entry.id}>
               <RetakeCard entry={entry} />

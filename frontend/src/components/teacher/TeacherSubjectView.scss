@@ -73,88 +73,9 @@
   border-radius: 10px;
   box-shadow: none;
 }
-.date-card,
-.debtors {
+.date-card {
   border: 1px solid var(--stroke-main);
   border-radius: 14px;
-}
-
-.debtors {
-  padding: 22px 24px 14px;
-  display: grid;
-  gap: 16px;
-  grid-template-columns: minmax(0, 1fr);
-  .schedule-card-line span {
-    color: var(--text-light);
-  }
-  b,
-  a {
-    color: var(--accent-main);
-    font-weight: 400;
-    text-decoration: none;
-  }
-  .ant-input-affix-wrapper {
-    height: 40px;
-    border-color: var(--stroke-main);
-    box-shadow: none;
-  }
-  input::placeholder {
-    color: var(--text-main);
-  }
-  ul {
-    list-style: none;
-    padding: 0 16px;
-    margin: 0;
-    max-height: 415px;
-    overflow: auto;
-    scrollbar-width: thin;
-  }
-  li {
-    display: flex;
-    justify-content: space-between;
-    gap: 6px;
-    min-height: 83px;
-    padding: 12px 0;
-    color: var(--text-main);
-    align-items: center;
-  }
-  li + li {
-    border-top: 1px solid var(--stroke-main);
-  }
-  li div {
-    display: grid;
-    gap: 5px;
-    min-height: 39px;
-    align-content: start;
-  }
-  li div + div {
-    text-align: right;
-  }
-  strong {
-    font-weight: 500;
-    color: var(--text-strong);
-    font-size: 15px;
-  }
-  i {
-    display: inline-block;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    margin-right: 6px;
-    vertical-align: middle;
-  }
-  a,
-  small {
-    font-size: 13px;
-  }
-}
-.student-filters {
-  display: grid;
-  grid-template-columns: 1fr 1.1fr;
-  gap: 12px;
-  .ant-select {
-    min-width: 0;
-  }
 }
 @media (max-width: 900px) {
   .teacher-content {
@@ -167,20 +88,5 @@
   .course-groups {
     border: 0;
     padding: 0;
-  }
-}
-@media (max-width: 540px) {
-  .debtors {
-    padding: 16px 10px;
-    ul {
-      padding: 0;
-    }
-    li {
-      flex-wrap: wrap;
-      font-size: 13px;
-    }
-  }
-  .student-filters {
-    grid-template-columns: 1fr;
   }
 }

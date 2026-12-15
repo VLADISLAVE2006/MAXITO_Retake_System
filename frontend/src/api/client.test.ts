@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { API_BASE_URL, ApiError, api, clearAccessToken, getAccessToken } from "./index";
+
+import {
+  setAccessToken,
+  API_BASE_URL,
+  ApiError,
+  api,
+  clearAccessToken,
+  getAccessToken,
+} from "./index";
 
 function createMemoryStorage(): Storage {
   const store = new Map<string, string>();
@@ -30,6 +38,26 @@ describe("api client", () => {
     vi.restoreAllMocks();
   });
 
+  it("expires only the session that sent the request", async () => {
+    setAccessToken("first");
+    let release!: (r: Response) => void;
+    vi.stubGlobal(
+      "fetch",
+      () =>
+        new Promise<Response>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const stale = api.auth.me();
+    setAccessToken("second");
+    release(new Response(null, { status: 401 }));
+    await expect(stale).rejects.toMatchObject({ status: 401 });
+    expect(getAccessToken()).toBe("second");
+    const current = api.auth.me();
+    release(new Response(null, { status: 401 }));
+    await expect(current).rejects.toMatchObject({ status: 401 });
+    expect(getAccessToken()).toBeNull();
+  });
   it("logs in, stores token, and sends Authorization header on subsequent requests", async () => {
     const fetchMock = vi
       .fn<typeof fetch>()

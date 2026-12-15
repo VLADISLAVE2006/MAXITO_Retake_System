@@ -38,6 +38,7 @@ import type {
   TokenRead,
 } from "./types";
 
+export const sessionEvents = new EventTarget();
 const TOKEN_STORAGE_KEY = "retakes_access_token";
 
 export const API_BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? "/api/v1";
@@ -109,6 +110,15 @@ async function fetchResponse(path: string, options: RequestOptions = {}): Promis
 
   const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
 
+  if (
+    response.status === 401 &&
+    authToken &&
+    headers.get("Authorization") === "Bearer " + authToken &&
+    getAccessToken() === authToken
+  ) {
+    clearAccessToken();
+    sessionEvents.dispatchEvent(new Event("expired"));
+  }
   if (!response.ok) {
     const payload = (await response.json().catch(() => null)) as { detail?: ApiErrorDetail } | null;
     throw new ApiError(response.status, payload?.detail ?? null);

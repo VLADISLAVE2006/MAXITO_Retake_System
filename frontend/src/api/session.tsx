@@ -1,48 +1,43 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { ApiError, api, getAccessToken } from "./client";
+import { useEffect, useState, type ReactNode } from "react";
+import { sessionEvents, api, getAccessToken } from "./client";
 import type { CurrentUserRead, TimeSlotRead } from "./types";
 
-interface SessionContextValue {
-  user: CurrentUserRead | null;
-  timeSlots: TimeSlotRead[];
-  loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  logout: () => void;
-}
-
-const SessionContext = createContext<SessionContextValue | null>(null);
-
-export function formatTimeSlot(slot: TimeSlotRead): string {
-  return `${slot.start_time.slice(0, 5)}–${slot.end_time.slice(0, 5)}`;
-}
-
+import { SessionContext } from "./sessionContext";
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<CurrentUserRead | null>(null);
   const [timeSlots, setTimeSlots] = useState<TimeSlotRead[]>([]);
   const [loading, setLoading] = useState(() => getAccessToken() !== null);
 
-  async function loadAuthenticatedData() {
-    const [me, slots] = await Promise.all([api.auth.me(), api.timeSlots.list()]);
+  async function loadAuthenticatedData(signal?: AbortSignal) {
+    const token = getAccessToken();
+    const [me, slots] = await Promise.all([
+      api.auth.me({ signal }),
+      api.timeSlots.list({ signal }),
+    ]);
+    if (signal?.aborted || getAccessToken() !== token) return;
     setUser(me);
     setTimeSlots(slots);
   }
 
   useEffect(() => {
-    if (!getAccessToken()) return;
-    let active = true;
-    loadAuthenticatedData()
-      .catch((error) => {
-        if (!active) return;
-        if (error instanceof ApiError && error.status === 401) {
-          api.auth.logout();
-        }
-        setUser(null);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const controller = new AbortController();
+    const expire = () => {
+      setUser(null);
+      setTimeSlots([]);
+      setLoading(false);
+    };
+    sessionEvents.addEventListener("expired", expire);
+    if (getAccessToken())
+      void loadAuthenticatedData(controller.signal)
+        .catch(() => {
+          if (!controller.signal.aborted) setUser(null);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoading(false);
+        });
     return () => {
-      active = false;
+      controller.abort();
+      sessionEvents.removeEventListener("expired", expire);
     };
   }, []);
 
@@ -53,6 +48,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   function logout() {
     api.auth.logout();
+    setTimeSlots([]);
     setUser(null);
   }
 
@@ -61,12 +57,4 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       {children}
     </SessionContext.Provider>
   );
-}
-
-export function useSession(): SessionContextValue {
-  const context = useContext(SessionContext);
-  if (!context) {
-    throw new Error("useSession must be used within SessionProvider");
-  }
-  return context;
 }

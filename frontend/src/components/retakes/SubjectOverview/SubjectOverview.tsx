@@ -1,9 +1,10 @@
 import { Button, Card, Tag } from "antd";
 import { retakeStatuses, type Retake } from "@/retakes";
-import { dateLabel, formatIsoDateRu, lessonTime, periods, type Slot } from "@/schedule";
+import { formatIsoDateRu, type Slot } from "@/schedule";
 import "./SubjectOverview.scss";
 
 const assessmentNames: Record<Retake["type"], string> = {
+  "—": "Без типа",
   ЭКЗ: "Экзамен",
   ЗАЧ: "Зачёт",
   КУР: "Курсовая работа",
@@ -55,20 +56,12 @@ export function SubjectOverview({ entry, booking }: { entry: Retake; booking?: S
       </div>
       <div className="subject-booking" aria-label="Текущая запись" aria-live="polite">
         <Tag variant="solid" color={status.color}>
-          {status.badge.toUpperCase()}
+          {entry.expired ? "СРОК ИСТЁК" : status.badge.toUpperCase()}
         </Tag>
         {booking ? (
           <>
-            <time
-              dateTime={
-                booking.date
-                  ? `${booking.date}T${booking.timeLabel?.slice(0, 5) ?? "00:00"}`
-                  : `2026-12-${booking.day}T${periods[booking.period][0]}`
-              }
-            >
-              {booking.date
-                ? `${formatIsoDateRu(booking.date)} ${booking.date.slice(0, 4)}, ${booking.timeLabel ?? lessonTime(booking.period)}`
-                : `${dateLabel(booking.day)} 2026, ${lessonTime(booking.period)}`}
+            <time dateTime={booking.date + "T" + booking.timeLabel.slice(0, 5)}>
+              {formatIsoDateRu(booking.date)} {booking.date.slice(0, 4)}, {booking.timeLabel}
             </time>
             <div className="schedule-card-line subject-booking-room">
               <span>{booking.room}</span>
@@ -76,11 +69,13 @@ export function SubjectOverview({ entry, booking }: { entry: Retake; booking?: S
           </>
         ) : (
           <p>
-            {entry.status === "blocked"
-              ? "Запись пока недоступна"
-              : entry.status === "closed"
-                ? "Пересдача закрыта"
-                : "Выберите дату пересдачи"}
+            {entry.expired
+              ? "Срок записи истёк"
+              : entry.status === "blocked"
+                ? "Запись пока недоступна"
+                : entry.status === "closed"
+                  ? "Пересдача закрыта"
+                  : "Выберите дату пересдачи"}
           </p>
         )}
       </div>

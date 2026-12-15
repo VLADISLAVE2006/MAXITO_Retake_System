@@ -38,7 +38,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
     <div className="login-page">
       <Card className="login-card">
         <h1>Вход в сервис пересдач</h1>
-        <p className="login-subtitle">Используйте учётную запись студента или преподавателя</p>
+        <p className="login-subtitle">Используйте университетскую учётную запись</p>
         {error && <Alert type="error" message={error} showIcon className="login-alert" />}
         <Form form={form} layout="vertical" onFinish={handleFinish} requiredMark={false}>
           <Form.Item
@@ -59,17 +59,19 @@ export function LoginPage({ onLogin }: LoginPageProps) {
             Войти
           </Button>
         </Form>
-        <div className="login-demo">
-          <span>Демо-доступ:</span>
-          <Space size="small">
-            <Button size="small" onClick={() => fillDemo("student@example.invalid")}>
-              Студент
-            </Button>
-            <Button size="small" onClick={() => fillDemo("teacher@example.invalid")}>
-              Преподаватель
-            </Button>
-          </Space>
-        </div>
+        {import.meta.env.DEV && (
+          <div className="login-demo">
+            <span>Демо-доступ:</span>
+            <Space size="small">
+              <Button size="small" onClick={() => fillDemo("student@example.invalid")}>
+                Студент
+              </Button>
+              <Button size="small" onClick={() => fillDemo("teacher@example.invalid")}>
+                Преподаватель
+              </Button>
+            </Space>
+          </div>
+        )}
       </Card>
     </div>
   );
