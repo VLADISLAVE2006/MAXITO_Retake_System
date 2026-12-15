@@ -46,7 +46,11 @@ def recommendations(debt_ids: list[int] = Query(..., min_length=1, max_length=50
                 (TimeSlot.end_time <= now.time())))).all()
     history = [RetakeSlot(day, slot, kind != AssessmentType.credit) for day, slot, kind in history_rows]
     base = {}
+    lessons = {}
+    slot_numbers = {slot.id: slot.para_number for slot in db.scalars(select(TimeSlot))}
+    discipline_names = dict(db.execute(select(Discipline.id, Discipline.name)).all())
     for lesson in db.scalars(select(ScheduleLesson).where(ScheduleLesson.group_id==student.group_id, ScheduleLesson.date>=now.date())):
+        lessons.setdefault(lesson.date, {})[slot_numbers[lesson.time_slot_id]] = lesson
         base[lesson.date] = base.get(lesson.date,0)+WEIGHTS[lesson.lesson_type]
     rows = db.execute(api.retake_query(student.group_id).where(DayRetake.status==RetakeStatus.scheduled, api.upcoming(now),
         DayRetake.discipline_id.in_({debts[d].discipline_id for d in selected|active.keys()}))).all()
@@ -72,8 +76,14 @@ def recommendations(debt_ids: list[int] = Query(..., min_length=1, max_length=50
     if result is None:
         raise HTTPException(409,'No compatible schedule preserving existing registrations')
     chosen = sorted([o for o in fixed if o.debt in selected]+list(result),key=lambda o:(o.day,o.slot,o.debt))
+    def context(o):
+        day = lessons.get(o.day, {})
+        number = slot_numbers[o.slot]
+        conflict = day.get(number)
+        return {"has_gap": conflict is None and any(n < number for n in day) and any(n > number for n in day),
+                "conflicting_discipline_name": discipline_names[conflict.discipline_id] if conflict else None}
     return {'items':[{'student_debt_id':o.debt,'action':'keep' if active.get(o.debt)==o.retake else 'transfer' if o.debt in active else 'create',
-                      'retake':api.retake_read(by_id[o.retake],now)} for o in chosen],
+                      'retake':api.retake_read(by_id[o.retake],now), **context(o)} for o in chosen],
             'unassigned_debt_ids':sorted(selected-{o.debt for o in chosen}), 'total_weight':key[1], 'timed_out':timed_out}
 
 

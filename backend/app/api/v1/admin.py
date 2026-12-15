@@ -12,12 +12,12 @@ from app.api.dependencies import require_admin
 from app.api.v1 import teacher as teacher_api
 from app.api.v1.teacher import now_moscow, upcoming
 from app.core.database import get_db
-from app.models import ControlledDiscipline, DayRetake, Discipline, Registration, SchedulePeriod, Student, StudentDebt, StudentGroup, Teacher, TimeSlot, User
+from app.models import ControlledDiscipline, DayRetake, Discipline, Registration, SchedulePeriod, Student, StudentDebt, StudentGroup, Semester, Teacher, TimeSlot, User
 from app.models.enums import RegistrationStatus, RetakeStatus
 from app.schemas.admin import (AdminCalendarRetake, AdminDashboard, AdminDebt, AdminDisciplineCard, AdminGroup,
                                AdminDisciplineDetail, AdminRetake, AdminRetakeCreate, AdminRetakeResult, AdminStatistics)
 from app.schemas.schedule_period import SchedulePeriodRead, SchedulePeriodUpdate
-from app.schemas.teacher import ReplacementTeacher, RetakeCreate, RetakeUpdate
+from app.schemas.teacher import ParticipantRead, ReplacementTeacher, RetakeCreate, RetakeUpdate
 
 router = APIRouter(prefix='/admin', tags=['admin'], dependencies=[Depends(require_admin)])
 
@@ -65,11 +65,15 @@ def calendar_items(db, rows):
         )
         for discipline_id, group_id, name in group_rows:
             groups.setdefault(discipline_id, []).append(AdminGroup(id=group_id, name=name))
+    now = now_moscow()
+    def permissions(r, discipline, name, slot, count):
+        item = teacher_api.read_retake((r, discipline.name, name, slot, count), db.get(Teacher, r.responsible_teacher_id), now)
+        return item.model_dump(include={"elapsed", "can_edit", "can_cancel", "can_replace_teacher", "edit_deadline"})
     return [AdminCalendarRetake(id=r.id, discipline_id=discipline.id, discipline_name=discipline.name,
                                 assessment_type=discipline.assessment_type, responsible_teacher_id=r.responsible_teacher_id,
                                 teacher_name=name, created_by=r.created_by, date=r.date, time_slot=slot,
                                 aud_number=r.aud_number, projected_count=r.projected_count, registered_count=count,
-                                status=r.status, groups=groups.get(discipline.id, []))
+                                status=r.status, groups=groups.get(discipline.id, []), **permissions(r, discipline, name, slot, count))
             for r, discipline, name, slot, count in rows]
 
 
@@ -138,6 +142,11 @@ def calendar_retake_detail(retake_id: int, db: Session = Depends(get_db)):
     if row is None:
         raise HTTPException(404, 'Retake not found')
     return calendar_items(db, [row])[0]
+
+
+@router.get('/retakes/{retake_id}/participants', response_model=list[ParticipantRead])
+def participants(retake_id: int, db: Session = Depends(get_db)):
+    return teacher_api.participants(retake_id, responsible_teacher(db, retake_id), db)
 
 
 @router.post('/retakes', response_model=AdminRetakeResult, status_code=201)
@@ -209,7 +218,13 @@ def disciplines(status: Literal['scheduled', 'not_scheduled'] | None = None, db:
     total_students = db.scalar(select(func.count(func.distinct(StudentDebt.student_id))))
     total_retakes = db.scalar(select(func.count(DayRetake.id)).join(TimeSlot, TimeSlot.id == DayRetake.time_slot_id)
                               .where(DayRetake.status == RetakeStatus.scheduled, upcoming(now)))
-    statistics = AdminStatistics(total_disciplines=len(cards), scheduled_disciplines=scheduled,
+    booked = select(Registration.student_debt_id).where(
+        Registration.status == RegistrationStatus.active
+    )
+    booked_count = db.scalar(select(func.count(StudentDebt.id)).where(StudentDebt.id.in_(booked)))
+    unbooked_count = db.scalar(select(func.count(StudentDebt.id)).where(StudentDebt.id.not_in(booked), StudentDebt.current_points >= 10))
+    blocked_count = db.scalar(select(func.count(StudentDebt.id)).where(StudentDebt.id.not_in(booked), StudentDebt.current_points < 10))
+    statistics = AdminStatistics(booked_debts=booked_count, unbooked_debts=unbooked_count, blocked_debts=blocked_count,total_disciplines=len(cards), scheduled_disciplines=scheduled,
                                  unscheduled_disciplines=len(cards) - scheduled,
                                  total_students=total_students,
                                  upcoming_retakes=total_retakes)
@@ -256,4 +271,5 @@ def discipline_detail(discipline_id: int, db: Session = Depends(get_db)):
                                  assessment_type=discipline.assessment_type,
                                  groups=sorted({debt.group_name for debt in debts}),
                                  debtors_count=len({debt.student_id for debt in debts}),
-                                 debts=debts, retakes=retakes)
+                                 semesters=sorted({(semester.course - 1) * 2 + semester.semester for semester in db.scalars(select(Semester).where(Semester.id.in_({debt.semester_id for debt in debts}))) }),
+                                 sdo_url=discipline.sdo_url, debts=debts, retakes=retakes)
