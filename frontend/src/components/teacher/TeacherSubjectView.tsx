@@ -3,7 +3,8 @@ import { participantRow } from "@/components/retakes/StudentList/participantRow"
 import { useTeacherSubjectData } from "./useTeacherSubjectData";
 import type { ReactNode } from "react";
 import type { DisciplineRead, TeacherRetakeRead } from "@/api";
-import { Link, useParams } from "react-router";
+import { useTeacherRetakePaths } from "@/components/teacher/useTeacherRetakePaths";
+import { Link } from "react-router";
 import { ArrowLeft } from "lucide-react";
 import { Alert, Breadcrumb, Card, Tag } from "antd";
 import { colors } from "@/assets/theme";
@@ -12,8 +13,6 @@ import { formatIsoDateRu } from "@/schedule";
 import "@/pages/SubjectPage/SubjectPage.scss";
 import "@/components/retakes/SubjectOverview/SubjectOverview.scss";
 import "./TeacherSubjectView.scss";
-
-const home = "/teacher/retakes";
 
 export function TeacherSubjectView({
   discipline,
@@ -26,8 +25,7 @@ export function TeacherSubjectView({
   selected?: TeacherRetakeRead;
   children: ReactNode;
 }) {
-  const { subjectId } = useParams();
-  const parent = `${home}/${subjectId}`;
+  const { home, subject, back } = useTeacherRetakePaths();
   const { debtors, stats, participants, loading, error } = useTeacherSubjectData(
     discipline.id,
     selected?.id,
@@ -63,7 +61,7 @@ export function TeacherSubjectView({
           { title: <Link to={home}>Мои пересдачи</Link> },
           ...(selected
             ? [
-                { title: <Link to={parent}>{discipline.name}</Link> },
+                { title: <Link to={subject}>{discipline.name}</Link> },
                 { title: formatIsoDateRu(selected.date) },
               ]
             : [{ title: discipline.name }]),
@@ -73,8 +71,8 @@ export function TeacherSubjectView({
         <div className="subject-heading">
           <Link
             className="page-back"
-            to={selected ? parent : home}
-            aria-label={selected ? "К дисциплине" : "К моим пересдачам"}
+            to={back}
+            aria-label={back === subject ? "К дисциплине" : "К моим пересдачам"}
           >
             <ArrowLeft size={20} />
           </Link>

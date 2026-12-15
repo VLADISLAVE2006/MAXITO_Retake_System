@@ -1,4 +1,5 @@
 import { EditAssignmentPage } from "../TeacherRetakeAssignmentPage/EditAssignmentPage";
+import { useTeacherRetakePaths } from "@/components/teacher/useTeacherRetakePaths";
 import { api } from "@/api";
 import { Navigate, useParams } from "react-router";
 import { useTeacherContext } from "@/components/teacher/useTeacherContext";
@@ -11,7 +12,7 @@ export function TeacherRetakePage({ editing = false }: { editing?: boolean }) {
   const discipline = disciplines.find((d) => d.id === Number(subjectId));
   const disciplineRetakes = retakes.filter((r) => r.discipline_id === Number(subjectId));
   const selected = disciplineRetakes.find((s) => s.id === Number(sessionId));
-  const back = `/teacher/retakes/${subjectId}`;
+  const { back } = useTeacherRetakePaths();
   if (!discipline || !selected) return <Navigate to={back} replace />;
   if (editing)
     return (
