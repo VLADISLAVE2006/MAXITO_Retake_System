@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import require_admin
 from app.api.v1 import teacher as teacher_api
 from app.api.v1.teacher import now_moscow, upcoming
+from app.api.v1.teacher_recommendations import calculate_daily_availability, calculate_recommendations
 from app.core.database import get_db
 from app.models import ControlledDiscipline, DayRetake, Discipline, Registration, SchedulePeriod, Student, StudentDebt, StudentGroup, Semester, Teacher, TimeSlot, User
 from app.models.enums import RegistrationStatus, RetakeStatus
@@ -18,8 +19,19 @@ from app.schemas.admin import (AdminCalendarRetake, AdminDashboard, AdminDebt, A
                                AdminDisciplineDetail, AdminRetake, AdminRetakeCreate, AdminRetakeResult, AdminStatistics)
 from app.schemas.schedule_period import SchedulePeriodRead, SchedulePeriodUpdate
 from app.schemas.teacher import ParticipantRead, ReplacementTeacher, RetakeCreate, RetakeUpdate
+from app.schemas.teacher_recommendation import SlotAvailabilityRead, TeacherRecommendationRead
 
 router = APIRouter(prefix='/admin', tags=['admin'], dependencies=[Depends(require_admin)])
+
+
+@router.get('/recommendations', response_model=TeacherRecommendationRead)
+def recommendations(discipline_id: int, date: date, time_slot_id: int, db: Session = Depends(get_db)):
+    return calculate_recommendations(db, discipline_id, date, time_slot_id)
+
+
+@router.get('/availability', response_model=list[SlotAvailabilityRead])
+def availability(discipline_id: int, date: date, db: Session = Depends(get_db)):
+    return calculate_daily_availability(db, discipline_id, date)
 
 
 @router.get('/disciplines/{discipline_id}/teachers', response_model=list[ReplacementTeacher])
@@ -159,13 +171,13 @@ def create_retake(data: AdminRetakeCreate, user: User = Depends(require_admin), 
 
 
 @router.patch('/retakes/{retake_id}', response_model=AdminRetakeResult)
-def edit_retake(retake_id: int, data: RetakeUpdate, db: Session = Depends(get_db)):
-    return teacher_api.edit_retake(retake_id, data, responsible_teacher(db, retake_id), db)
+def edit_retake(retake_id: int, data: RetakeUpdate, user: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return teacher_api.edit_retake_for_actor(retake_id, data, responsible_teacher(db, retake_id), db, user.id)
 
 
 @router.delete('/retakes/{retake_id}', status_code=204)
-def cancel_retake(retake_id: int, db: Session = Depends(get_db)):
-    return teacher_api.cancel_retake(retake_id, responsible_teacher(db, retake_id), db)
+def cancel_retake(retake_id: int, user: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return teacher_api.cancel_retake_for_actor(retake_id, responsible_teacher(db, retake_id), db, user.id)
 
 
 @router.get('/schedule-period', response_model=SchedulePeriodRead)

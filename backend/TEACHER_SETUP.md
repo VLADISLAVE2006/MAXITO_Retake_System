@@ -15,3 +15,13 @@
 GET /api/v1/teacher/disciplines/{discipline_id}/teachers — список преподавателей дисциплины (id, full_name), не фильтруется по занятости. PATCH /api/v1/teacher/retakes/{id}: {"responsible_teacher_id": 2}. Поля can_edit, can_cancel, can_replace_teacher, edit_deadline помогают интерфейсу. Статистика дополнена ineligible_debts и unregistered_debts (все задолженности без действующей регистрации, включая просроченные).
 
 Распаковать в backend с заменой файлов. Новых миграций и зависимостей нет. docker compose up --build -d; docker compose exec backend python -m pytest -v; docker compose exec backend alembic check.
+
+# Уведомления преподавателя
+
+`GET /api/v1/teacher/notifications` возвращает историю уведомлений; `unread_only=true` оставляет непрочитанные. `PATCH /api/v1/teacher/notifications/{id}/read` отмечает одно уведомление прочитанным, `POST /api/v1/teacher/notifications/read-all` — все и возвращает `updated_count`. Доступна только собственная история преподавателя.
+
+Административное создание, изменение даты, пары или аудитории и отмена пересдачи уведомляют ответственного преподавателя. При замене уведомляются прежний и новый преподаватели, кроме пользователя, выполнившего изменение. События `retake_created`, `retake_changed`, `retake_cancelled` используют существующий формат `before`/`after`: при замене получатель может определить назначение или снятие по полю `responsible_teacher_id`.
+
+## Доступность студентов по всем парам
+
+`GET /api/v1/teacher/availability?discipline_id=1&date=2026-12-17` возвращает массив `{"time_slot_id": 1, "availability_percentage": 67.5}` для всех пар по порядку. Преподавателю доступна только закреплённая за ним дисциплина. Аналогичный маршрут для администрации — `GET /api/v1/admin/availability` с теми же параметрами и ответом. При отсутствии допущенных должников процент равен 0. Оценка совпадает с соответствующей парой из `/recommendations`, не предсказывает явку и не проверяет занятость преподавателя.

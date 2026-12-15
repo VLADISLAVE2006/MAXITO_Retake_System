@@ -7,13 +7,14 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import aliased
 from app.api.dependencies import require_teacher
 from app.core.database import get_db
-from app.models import (Teacher, User, ControlledDiscipline, Discipline, StudentDebt, Student,
+from app.models import (Teacher, User, ControlledDiscipline, Discipline, StudentDebt, Student, Notification,
                         StudentGroup, Semester, Registration, DayRetake, TimeSlot, ScheduleLesson, SchedulePeriod)
 from app.models.enums import AssessmentType, RegistrationStatus, RetakeStatus, LessonType
 from app.schemas.teacher import (TeacherProfile, DisciplineRead, DebtorRead, DisciplineStatistics,
                                  RetakeCreate, RetakeUpdate, TeacherRetakeRead, ParticipantRead, ReplacementTeacher)
 from app.schemas.schedule_period import SchedulePeriodRead
-from app.notifications import notify_debtors, notify_registered_students, retake_snapshot
+from app.notifications import notify_debtors, notify_registered_students, notify_teachers, retake_snapshot
+from app.schemas.notification import NotificationRead
 from app.services.retake_rules import RetakeSlot, compatible
 
 router = APIRouter(prefix='/teacher', tags=['teacher'])
@@ -40,6 +41,33 @@ def upcoming(now):
 @router.get('/profile', response_model=TeacherProfile)
 def profile(teacher: Teacher = Depends(teacher_profile), user: User = Depends(require_teacher)):
     return TeacherProfile(id=teacher.id, user_id=user.id, full_name=user.full_name, email=user.email)
+
+
+@router.get('/notifications', response_model=list[NotificationRead])
+def notifications(unread_only: bool = False, teacher: Teacher = Depends(teacher_profile), db: Session = Depends(get_db)):
+    stmt = select(Notification).where(Notification.user_id == teacher.user_id)
+    if unread_only:
+        stmt = stmt.where(Notification.is_read.is_(False))
+    return db.scalars(stmt.order_by(Notification.created_at.desc(), Notification.id.desc())).all()
+
+
+@router.patch('/notifications/{notification_id}/read', response_model=NotificationRead)
+def mark_notification_read(notification_id: int, teacher: Teacher = Depends(teacher_profile), db: Session = Depends(get_db)):
+    notification = db.scalar(select(Notification).where(Notification.id == notification_id,
+                             Notification.user_id == teacher.user_id))
+    if notification is None:
+        raise HTTPException(404, 'Notification not found')
+    notification.is_read = True
+    db.commit()
+    return notification
+
+
+@router.post('/notifications/read-all')
+def mark_all_notifications_read(teacher: Teacher = Depends(teacher_profile), db: Session = Depends(get_db)):
+    result = db.execute(update(Notification).where(Notification.user_id == teacher.user_id,
+                        Notification.is_read.is_(False)).values(is_read=True))
+    db.commit()
+    return {'updated_count': result.rowcount}
 
 
 @router.get('/schedule-period', response_model=SchedulePeriodRead)
@@ -245,12 +273,17 @@ def create_retake_for_teacher(db, data, teacher, created_by):
     db.add(r)
     db.flush()
     notify_debtors(db, r)
+    notify_teachers(db, r, 'retake_created', None, retake_snapshot(db, r), [teacher.id], created_by)
     result = detail(db, teacher, r.id)
     db.commit()
     return result
 
 @router.patch('/retakes/{retake_id}', response_model=TeacherRetakeRead)
 def edit_retake(retake_id: int, data: RetakeUpdate, teacher: Teacher = Depends(teacher_profile), db: Session = Depends(get_db)):
+    return edit_retake_for_actor(retake_id, data, teacher, db, teacher.user_id)
+
+
+def edit_retake_for_actor(retake_id, data, teacher, db, actor_id):
     changes = data.model_dump(exclude_unset=True)
     if not changes or any(v is None for v in changes.values()):
         raise HTTPException(422, 'Provide non-null fields to update')
@@ -274,6 +307,8 @@ def edit_retake(retake_id: int, data: RetakeUpdate, teacher: Teacher = Depends(t
     after = retake_snapshot(db, r)
     if before != after:
         notify_registered_students(db, r, 'retake_changed', before, after)
+        notify_teachers(db, r, 'retake_changed', before, after,
+                        [before['responsible_teacher_id'], after['responsible_teacher_id']], actor_id)
     db.flush()
     result = detail(db, teacher, r.id)
     db.commit()
@@ -281,8 +316,14 @@ def edit_retake(retake_id: int, data: RetakeUpdate, teacher: Teacher = Depends(t
 
 @router.delete('/retakes/{retake_id}', status_code=204)
 def cancel_retake(retake_id: int, teacher: Teacher = Depends(teacher_profile), db: Session = Depends(get_db)):
+    return cancel_retake_for_actor(retake_id, teacher, db, teacher.user_id)
+
+
+def cancel_retake_for_actor(retake_id, teacher, db, actor_id):
     r = editable(db, teacher, retake_id)
-    notify_registered_students(db, r, 'retake_cancelled', retake_snapshot(db, r), None)
+    before = retake_snapshot(db, r)
+    notify_registered_students(db, r, 'retake_cancelled', before, None)
+    notify_teachers(db, r, 'retake_cancelled', before, None, [teacher.id], actor_id)
     r.status = RetakeStatus.cancelled
     db.execute(update(Registration).where(Registration.day_retake_id == r.id, Registration.status == RegistrationStatus.active).values(status=RegistrationStatus.cancelled))
     db.commit()

@@ -13,3 +13,8 @@ class TeacherRecommendationRead(BaseModel):
     unavailable_debtors: int
     availability_percentage: float
     conflict_reasons: ConflictReasons
+
+
+class SlotAvailabilityRead(BaseModel):
+    time_slot_id: int
+    availability_percentage: float
