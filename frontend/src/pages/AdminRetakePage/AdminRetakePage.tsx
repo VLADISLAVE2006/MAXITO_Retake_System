@@ -152,9 +152,6 @@ function SessionDetail({
             <p>
               Всего задолженностей <strong>{detail?.debts?.length ?? "—"}</strong>
             </p>
-            <p>
-              Закрыто задолженностей <strong>{detail?.closed_debts ?? "—"}</strong>
-            </p>
           </div>{" "}
         </Card>
         {detail === null && <Alert type="warning" title="Не удалось загрузить данные дисциплины" />}

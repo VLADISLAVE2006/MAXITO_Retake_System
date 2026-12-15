@@ -332,7 +332,6 @@ export interface AdminCalendarRetake extends AdminRetakeResult {
 export interface AdminDisciplineDetail extends DisciplineBase {
   semester?: number | null;
   sdo_url?: string | null;
-  closed_debts?: number;
   groups: string[];
   debts: AdminDebt[];
   retakes: AdminRetake[];

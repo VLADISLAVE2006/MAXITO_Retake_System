@@ -104,8 +104,7 @@ describe("studentAdapter", () => {
       nearest_deadline: "2026-12-28",
     };
 
-    expect(buildStudentSummary(stats, 2)).toEqual({
-      closed: 2,
+    expect(buildStudentSummary(stats)).toEqual({
       blocked: 1,
       unbooked: 2,
       booked: 1,

@@ -27,7 +27,7 @@ function buildStudentEntries(debts: DebtRead[], registrations: RegistrationRead[
     assessment: e.type,
     expired: e.expired,
   }));
-  return { entries, courses, archivedCount: archivedRegistrations.length };
+  return { entries, courses };
 }
 export function useStudentData() {
   const [debts, setDebts] = useState<DebtRead[]>([]);
@@ -64,12 +64,12 @@ export function useStudentData() {
     ]);
     void loadStudentData();
   }
-  const { entries, courses, archivedCount } = buildStudentEntries(debts, registrations);
+  const { entries, courses } = buildStudentEntries(debts, registrations);
   return {
     entries,
     courses,
     registrations,
-    counts: buildStudentSummary(stats, archivedCount),
+    counts: buildStudentSummary(stats),
     loading,
     error,
     refresh: loadStudentData,

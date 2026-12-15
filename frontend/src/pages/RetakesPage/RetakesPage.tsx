@@ -4,12 +4,12 @@ import { useNavigate } from "react-router";
 import { RetakeList } from "@/components/retakes/RetakeList";
 import { RetakeSummary } from "@/components/retakes/RetakeSummary";
 import type { RetakeFilter } from "@/components/retakes/RetakeStatusFilter";
-import type { Retake, RetakeStatus } from "@/retakes";
+import type { Retake, RetakeCounts } from "@/retakes";
 import "@/components/retakes/RetakesDashboard/Dashboard.scss";
 
 interface RetakesPageProps {
   entries: Retake[];
-  counts: Record<RetakeStatus, number>;
+  counts: RetakeCounts;
   filter: RetakeFilter;
   onFilterChange: (value: RetakeFilter) => void;
 }
