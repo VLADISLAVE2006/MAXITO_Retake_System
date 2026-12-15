@@ -111,6 +111,7 @@ export function RetakeAssignmentForm(props: Props) {
                 Аудитория
                 <Input
                   size="large"
+                  className="assignment-room"
                   aria-label="Аудитория"
                   value={audNumber}
                   onChange={(e) => setAudNumber(e.target.value)}
