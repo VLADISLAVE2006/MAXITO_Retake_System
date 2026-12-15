@@ -215,12 +215,6 @@ test("teacher keeps the saved room when the list refresh fails", async (t) => {
     "GET disciplines": [discipline],
     "GET calendar": { events: [{ ...retake, event_type: "retake", blocks_retake: true }] },
     "GET availability": () => ({ status: 404, json: {} }),
-    "GET recommendations": {
-      total_debtors: 1,
-      available_debtors: 1,
-      availability_percentage: 100,
-      conflict_reasons: {},
-    },
     "GET retakes": () =>
       saved ? { status: 500, json: { detail: "Обновление недоступно" } } : { json: [session] },
     "GET disciplines/1/debtors": [],
@@ -238,6 +232,7 @@ test("teacher keeps the saved room when the list refresh fails", async (t) => {
   assert.equal(await p.getByRole("spinbutton").inputValue(), "5");
   await p.getByRole("radio", { name: "7 пара" }).waitFor();
   assert.ok(await p.getByRole("radio", { name: "7 пара" }).isChecked());
+  await p.locator(".availability").getByText("Нет данных").waitFor();
   await p.getByLabel("Аудитория").fill("Б-222");
   await p.getByText("Сохранить", { exact: true }).click();
   await p.getByText("Обновление недоступно").waitFor();
@@ -264,7 +259,7 @@ test("student opens profile, checks notifications and logs out", async (t) => {
   await p.setViewportSize({ width: 1095, height: 800 });
   const bar = p.getByRole("navigation", { name: "Разделы портала" });
   await p.getByRole("banner").waitFor({ state: "hidden" });
-  assert.equal(await bar.getByRole("link").count(), 3);
+  assert.equal(await bar.getByRole("link").count(), 2);
   assert.equal(await bar.locator('[aria-current="page"]').getAttribute("href"), "/retakes");
   await bar.getByRole("link", { name: "Профиль" }).click();
   await p.getByText("ЭФБО-05-24").waitFor();
@@ -298,11 +293,15 @@ test("admin returns from the schedule to the selected tab", async (t) => {
 
 test("admin assigns a retake from the schedule using the teacher calendar", async (t) => {
   let payload;
+  const requests = [];
   const p = await open(t, "admin", "/admin/retakes/schedule?discipline=1&date=2026-12-17", {
     "GET disciplines": { disciplines: [discipline] },
     "GET disciplines/1/teachers": [{ id: 2, full_name: "Иванов" }],
     "GET retakes": [],
-    "GET availability": [{ time_slot_id: 7, availability_percentage: 67 }],
+    "GET availability": (_, url) => {
+      requests.push(url.search);
+      return { json: [{ time_slot_id: 7, availability_percentage: 67 }] };
+    },
     "GET teachers/2/calendar": (_, url) => {
       const date = url.searchParams.get("date_from");
       assert.equal(date, url.searchParams.get("date_to"));
@@ -345,6 +344,7 @@ test("admin assigns a retake from the schedule using the teacher calendar", asyn
   await p.locator(".week-days button").last().click();
   await p.getByText("Практика · Алгебра").waitFor();
   await p.locator(".availability").getByText("67%").waitFor();
+  assert.equal(requests.filter((q) => q === "?discipline_id=1&date=2026-12-20").length, 1);
   await p.getByLabel("Аудитория").fill("Б-203");
   await submit.click();
   await p.getByRole("heading", { name: "Расписание пересдач" }).waitFor();
@@ -404,30 +404,20 @@ test("teacher compares availability before selecting a free slot", async (t) => 
 });
 
 for (const role of ["student", "teacher"]) {
-  test(role + " calendar preserves simultaneous events", async (t) => {
+  test(role + " retains the inactive classes item without a calendar page", async (t) => {
     const p = await open(t, role, "/calendar", {
+      ...(role === "student"
+        ? student
+        : { "GET profile": { id: 2 }, "GET disciplines": [discipline], "GET retakes": [] }),
       "GET notifications": [],
-      "GET calendar": (_, url) => {
-        const date = "2026-12-15";
-        assert.equal(url.searchParams.get("date_from"), "2026-11-30");
-        assert.equal(url.searchParams.get("date_to"), "2027-01-10");
-        return {
-          json: {
-            events: [
-              { ...retake, date, event_type: "lesson", lesson_type: "lecture" },
-              { ...retake, date, event_type: "retake" },
-            ],
-          },
-        };
-      },
     });
-    await p.getByText("Лекция", { exact: true }).waitFor();
-    assert.equal(await p.locator(".day-agenda article").count(), 2);
+    await p.waitForURL(role === "student" ? "**/retakes" : "**/teacher/retakes");
+    const nav = p.getByRole("navigation", { name: "Разделы портала" });
+    await nav.getByText("Мои занятия", { exact: true }).waitFor();
+    assert.equal(await nav.getByRole("link", { name: "Мои занятия" }).count(), 0);
     await p.setViewportSize({ width: 360, height: 800 });
-    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-
-    await p.getByLabel("16.12.2026, событий 0").click();
-    await p.getByText("Нет занятий и пересдач").waitFor();
+    await nav.getByRole("img", { name: "Мои занятия" }).waitFor();
+    assert.equal(await nav.getByRole("link", { name: "Мои занятия" }).count(), 0);
   });
 }
 

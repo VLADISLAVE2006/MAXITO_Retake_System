@@ -10,7 +10,6 @@ const sections = (retakesPath?: string) => [
   {
     label: "Мои занятия",
     Icon: BookMarked,
-    to: retakesPath && retakesPath !== "/admin/retakes" ? "/calendar" : undefined,
   },
   { label: "Сервисы", Icon: LayoutGrid },
   { label: "Мои пересдачи", Icon: GraduationCap, to: retakesPath ?? "/retakes" },

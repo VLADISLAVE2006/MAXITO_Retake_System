@@ -88,45 +88,42 @@ export function useRetakeAssignment({
       todayIso <= period.end_date
     );
 
-  const [results, setResults] = useState<Record<number, number | null>>({});
+  const availabilityKey = [admin ? "admin" : "teacher", disciplineId, date].join("/");
+  const [availability, setAvailability] = useState<{
+    key: string;
+    results: Record<number, number | null>;
+  }>();
+  const results = availability?.key === availabilityKey ? availability.results : {};
   const showAvailability =
     !!teacherId && !calendar.loading && !calendar.failed && !!disciplineId && date >= tomorrow;
   useEffect(() => {
     if (!showAvailability || !disciplineId) return;
     const controller = new AbortController();
     const { signal } = controller;
-    setResults({});
+
     const client = admin ? api.admin : api.teacher;
     client
       .availability(disciplineId, date, { signal })
+
       .then((rows) => {
         if (signal.aborted) return;
         const bySlot = new Map(rows.map((row) => [row.time_slot_id, row.availability_percentage]));
-        setResults(
-          Object.fromEntries(timeSlots.map((slot) => [slot.id, bySlot.get(slot.id) ?? null])),
-        );
+        setAvailability({
+          key: availabilityKey,
+          results: Object.fromEntries(
+            timeSlots.map((slot) => [slot.id, bySlot.get(slot.id) ?? null]),
+          ),
+        });
       })
-      .catch((err) => {
-        if (signal.aborted) return;
-        const legacy = !admin && err instanceof ApiError && err.status === 404;
-        for (const slot of timeSlots) {
-          if (occupiedSlotIds.has(slot.id)) continue;
-          const update = (percent: number | null) => {
-            if (!signal.aborted) setResults((prev) => ({ ...prev, [slot.id]: percent }));
-          };
-          if (!legacy) update(null);
-          else
-            api.teacher
-              .recommendations(
-                { discipline_id: disciplineId, date, time_slot_id: slot.id },
-                { signal },
-              )
-              .then((row) => update(row.availability_percentage))
-              .catch(() => update(null));
-        }
+      .catch(() => {
+        if (!signal.aborted)
+          setAvailability({
+            key: availabilityKey,
+            results: Object.fromEntries(timeSlots.map((slot) => [slot.id, null])),
+          });
       });
     return () => controller.abort();
-  }, [admin, showAvailability, disciplineId, date, timeSlots, occupiedSlotIds]);
+  }, [admin, showAvailability, disciplineId, date, timeSlots, availabilityKey]);
 
   const lateSlots = new Set(
     timeSlots.filter((slot) => !hasDayNotice(date, slot.start_time)).map((slot) => slot.id),
