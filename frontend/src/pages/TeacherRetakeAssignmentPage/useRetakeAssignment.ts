@@ -1,6 +1,12 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import { ApiError, type RetakeCreate, type RetakeRead } from "@/api";
+import {
+  api,
+  ApiError,
+  type TeacherRecommendationRead,
+  type RetakeCreate,
+  type RetakeRead,
+} from "@/api";
 import { addDaysIso, moscowToday } from "@/schedule";
 import { useSession } from "@/api/sessionContext";
 export interface AssignmentOptions {
@@ -18,7 +24,7 @@ export function useRetakeAssignment({
   initialDate,
   onSubmit,
 }: AssignmentOptions) {
-  const { timeSlots } = useSession();
+  const { user, timeSlots } = useSession();
   const todayIso = moscowToday();
   const tomorrow = addDaysIso(todayIso, 1);
   const [audNumber, setAudNumber] = useState("А-219");
@@ -31,12 +37,33 @@ export function useRetakeAssignment({
   const [error, setError] = useState<string | null>(null);
 
   const selectedSlot = timeSlots.find((s) => s.id === timeSlotId) ?? timeSlots[0];
-  const myRetakes = retakes.filter(
-    (r) => r.responsible_teacher_id === teacherId && r.status === "scheduled",
+  const myRetakes = useMemo(
+    () => retakes.filter((r) => r.responsible_teacher_id === teacherId && r.status === "scheduled"),
+    [retakes, teacherId],
   );
-  const occupiedSlotIds = new Set(
-    myRetakes.filter((r) => r.date === date).map((r) => r.time_slot.id),
+  const occupiedSlotIds = useMemo(
+    () => new Set(myRetakes.filter((r) => r.date === date).map((r) => r.time_slot.id)),
+    [myRetakes, date],
   );
+
+  const [results, setResults] = useState<Record<number, TeacherRecommendationRead | null>>({});
+  const showAvailability = user?.role === "teacher" && !!disciplineId && date >= tomorrow;
+  useEffect(() => {
+    if (!showAvailability || !disciplineId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setResults({});
+    for (const slot of timeSlots) {
+      if (occupiedSlotIds.has(slot.id)) continue;
+      void api.teacher
+        .recommendations({ discipline_id: disciplineId, date, time_slot_id: slot.id }, { signal })
+        .catch(() => null)
+        .then((result) => {
+          if (!signal.aborted) setResults((prev) => ({ ...prev, [slot.id]: result }));
+        });
+    }
+    return () => controller.abort();
+  }, [showAvailability, disciplineId, date, timeSlots, occupiedSlotIds]);
 
   const canSubmit = !!(
     selectedSlot &&
@@ -78,6 +105,7 @@ export function useRetakeAssignment({
     error,
     tomorrow,
     selectedSlot,
+    availability: showAvailability ? results : undefined,
     myRetakes,
     occupiedSlotIds,
     handleSubmit,

@@ -1,53 +1,26 @@
-import { useEffect, useState } from "react";
-import { api, type TeacherRecommendationRead } from "@/api";
-export function StudentAvailability({
-  disciplineId,
-  date,
-  slotId,
-}: {
-  disciplineId: number;
-  date: string;
-  slotId: number;
-}) {
-  const [result, setResult] = useState<TeacherRecommendationRead | null>();
+import { Progress } from "antd";
+import type { TeacherRecommendationRead } from "@/api";
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    api.teacher
-      .recommendations({ discipline_id: disciplineId, date, time_slot_id: slotId }, { signal })
-      .then(setResult)
-      .catch(() => {
-        if (!signal.aborted) setResult(null);
-      });
-    return () => controller.abort();
-  }, [disciplineId, date, slotId]);
+interface AvailabilityProps {
+  result: TeacherRecommendationRead | null | undefined;
+}
 
-  if (result === undefined) return <>Оцениваем доступность студентов…</>;
-  if (!result) return <>Не удалось оценить доступность. Пересдачу можно назначить.</>;
-  if (!result.total_debtors) return <>На эту дату нет студентов с допуском к пересдаче.</>;
-
-  const reasons = result.conflict_reasons;
+export function SlotAvailability({ result }: AvailabilityProps) {
+  if (result === undefined) return <small>Загрузка…</small>;
+  if (!result) return <small>Нет данных</small>;
+  if (!result.total_debtors) return <small>Нет студентов с допуском</small>;
+  const percent = result.availability_percentage;
   return (
     <>
-      <strong>
-        Без конфликтов по расписанию — {result.available_debtors} из {result.total_debtors} (
-        {result.availability_percentage.toLocaleString("ru")}%)
-      </strong>
-      {result.unavailable_debtors > 0 && (
-        <details>
-          <summary>
-            Возможные конфликты у {result.unavailable_debtors} из {result.total_debtors}
-          </summary>
-          Совпадение по времени — {reasons.time_slot_conflict}
-          <br />
-          Экзамен в тот же день — {reasons.exam_conflict}
-          <br />
-          Лимит пересдач в день — {reasons.daily_limit_conflict}
-          <br />
-          У одного студента может быть несколько причин.
-        </details>
-      )}
+      <strong>{percent.toLocaleString("ru")}%</strong>
+      <Progress
+        aria-label="Доступность студентов"
+        percent={percent}
+        showInfo={false}
+        strokeColor="var(--accent-main)"
+        size={["100%", 5]}
+      />
+      <small>Доступность студентов</small>
     </>
   );
 }

@@ -1,7 +1,7 @@
 import "@/pages/SubjectPage/SubjectPage.scss";
 import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
-import { StudentAvailability } from "./StudentAvailability";
+import { SlotAvailability } from "./StudentAvailability";
 import { useRetakeAssignment, type AssignmentOptions } from "./useRetakeAssignment";
 import { Alert, Breadcrumb, Button, ConfigProvider, Input, Select, Tag } from "antd";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
@@ -39,13 +39,13 @@ export function RetakeAssignmentForm(props: Props) {
     error,
     tomorrow,
     selectedSlot,
+    availability,
     myRetakes,
     occupiedSlotIds,
     handleSubmit,
     canSubmit,
   } = useRetakeAssignment(props);
   const week = weekDates(date);
-  const currentDiscipline = disciplines.find((d) => d.id === disciplineId);
 
   const month = new Date(`${date}T00:00:00Z`).toLocaleString("ru", {
     month: "long",
@@ -142,20 +142,6 @@ export function RetakeAssignmentForm(props: Props) {
                   )}
                 </output>
               </label>
-              {!teacherField &&
-                currentDiscipline &&
-                selectedSlot &&
-                date >= tomorrow &&
-                !occupiedSlotIds.has(selectedSlot.id) && (
-                  <div className="student-availability" aria-live="polite">
-                    <StudentAvailability
-                      key={`${disciplineId}-${date}-${selectedSlot.id}`}
-                      disciplineId={currentDiscipline.id}
-                      date={date}
-                      slotId={selectedSlot.id}
-                    />
-                  </div>
-                )}
               <Button type="primary" htmlType="submit" loading={submitting} disabled={!canSubmit}>
                 Назначить пересдачу
               </Button>
@@ -213,13 +199,16 @@ export function RetakeAssignmentForm(props: Props) {
                         {busy ? (
                           <strong>Занято</strong>
                         ) : (
-                          <input
-                            aria-label={`${slot.para_number} пара`}
-                            name="time_slot_id"
-                            type="radio"
-                            checked={selectedSlot?.id === slot.id}
-                            onChange={() => setTimeSlotId(slot.id)}
-                          />
+                          <>
+                            <input
+                              aria-label={`${slot.para_number} пара`}
+                              name="time_slot_id"
+                              type="radio"
+                              checked={selectedSlot?.id === slot.id}
+                              onChange={() => setTimeSlotId(slot.id)}
+                            />
+                            {availability && <SlotAvailability result={availability[slot.id]} />}
+                          </>
                         )}
                       </span>
                       <span className="lesson-card">

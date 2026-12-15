@@ -40,7 +40,7 @@ const retake = {
 };
 const registration = { id: 23, student_debt_id: 41, day_retake_id: 9, status: "active", retake };
 
-async function open(t, role, path, handlers) {
+async function open(t, role, path, handlers, timeSlots = [slot]) {
   const page = await browser.newPage();
   const errors = [];
   t.after(async () => {
@@ -59,7 +59,7 @@ async function open(t, role, path, handlers) {
     if (url.pathname.startsWith("/assets/")) return route.fulfill({ path: "dist" + url.pathname });
     const endpoint = url.pathname.replace(/^\/api\/v1\//, "");
     if (endpoint === "auth/me") return route.fulfill({ json: { role, full_name: "Тест" } });
-    if (endpoint === "time-slots") return route.fulfill({ json: [slot] });
+    if (endpoint === "time-slots") return route.fulfill({ json: timeSlots });
     const name = request.method() + " " + endpoint.slice(role.length + 1);
     if (!endpoint.startsWith(role + "/") || !Object.hasOwn(handlers, name)) {
       errors.push(request.method() + " " + url.pathname);
@@ -175,12 +175,11 @@ test("teacher can select Sunday without advancing the week", async (t) => {
             },
           },
   });
-  await p.getByText(/8 из 10 \(80%\)/).waitFor();
-  await p.locator(".student-availability summary").click();
-  assert.match(await p.locator(".student-availability").innerText(), /Совпадение по времени — 2/);
+  await p.locator(".availability").getByText("80%").waitFor();
+  assert.equal(await p.locator(".assignment form details").count(), 0);
   const days = p.locator(".week-days button");
   await days.last().click();
-  await p.getByText(/Не удалось оценить доступность/).waitFor();
+  await p.locator(".availability").getByText("Нет данных").waitFor();
   assert.ok(await p.locator(".assignment button[type=submit]").isEnabled());
   assert.equal(await days.first().textContent(), "пн14");
   assert.equal(await days.last().getAttribute("aria-pressed"), "true");
@@ -316,4 +315,51 @@ test("admin assigns a retake from the schedule using the teacher calendar", asyn
     aud_number: "Б-203",
     projected_count: 30,
   });
+});
+
+test("teacher compares availability before selecting a free slot", async (t) => {
+  const requests = [];
+  const slots = [slot, { ...slot, id: 8, para_number: 8 }, { ...slot, id: 9, para_number: 9 }];
+  const p = await open(
+    t,
+    "teacher",
+    "/teacher/retakes/new",
+    {
+      "GET disciplines": [discipline],
+      "GET profile": { id: 2 },
+      "GET retakes": [
+        { ...retake, date: "2026-12-17", time_slot: slots[2], responsible_teacher_id: 2 },
+      ],
+      "GET recommendations": (_, url) => {
+        const id = Number(url.searchParams.get("time_slot_id"));
+        requests.push(id);
+        const available = id === 7 ? 8 : 3;
+        return {
+          json: {
+            total_debtors: 10,
+            available_debtors: available,
+            unavailable_debtors: 10 - available,
+            availability_percentage: available * 10,
+            conflict_reasons: {
+              time_slot_conflict: 10 - available,
+              exam_conflict: 0,
+              daily_limit_conflict: 0,
+            },
+          },
+        };
+      },
+    },
+    slots,
+  );
+  const cards = p.locator(".assignment-option");
+  await cards.nth(0).getByText("80%").waitFor();
+  await cards.nth(1).getByText("30%").waitFor();
+  assert.equal(await cards.getByRole("progressbar").count(), 2);
+  await cards.nth(2).getByText("Занято").waitFor();
+  await cards.nth(1).getByRole("radio").check();
+  assert.ok(await cards.nth(1).getByRole("radio").isChecked());
+  assert.deepEqual(
+    requests.sort((a, b) => a - b),
+    [7, 8],
+  );
 });
