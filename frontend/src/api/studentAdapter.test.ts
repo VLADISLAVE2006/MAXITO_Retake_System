@@ -9,6 +9,7 @@ describe("studentAdapter", () => {
       discipline_id: 3,
       discipline_name: "Демо математика",
       assessment_type: "exam",
+      sdo_url: "https://example.org/course/42",
       semester_id: 1,
       academic_year: "2025/2026",
       course: 1,
@@ -47,6 +48,10 @@ describe("studentAdapter", () => {
     const retake = debtToRetake(debt, reg);
     expect(retake.status).toBe("booked");
     expect(retake.type).toBe("ЭКЗ");
+    expect(retake.details?.courseUrl).toBe(debt.sdo_url);
+    expect(debtToRetake({ ...debt, assessment_type: "coursework", sdo_url: null }).type).toBe(
+      "КУР",
+    );
     expect(retake.teacher).toBe("Демо Преподаватель");
     expect(retake.slot?.room).toBe("DEMO-101");
 

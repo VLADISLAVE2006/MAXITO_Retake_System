@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { ApiError, api, clearAccessToken, getAccessToken } from "./index";
+import { API_BASE_URL, ApiError, api, clearAccessToken, getAccessToken } from "./index";
 
 function createMemoryStorage(): Storage {
   const store = new Map<string, string>();
@@ -125,5 +125,63 @@ describe("api client", () => {
       expect((error as ApiError).status).toBe(422);
       expect((error as ApiError).message).toBe("Input should be greater than 0");
     }
+  });
+  it("requests recommendations with repeated debt IDs and applies the selected items", async () => {
+    const mock = vi.fn<typeof fetch>().mockImplementation(async () => Response.json({}));
+    vi.stubGlobal("fetch", mock);
+    await api.student.recommendations({ debt_ids: [2, 7], allow_transfer: true });
+    const data = {
+      items: [{ student_debt_id: 2, day_retake_id: 4, expected_registration_id: null }],
+    };
+    await api.student.applyRecommendations(data);
+    expect(mock).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining("/student/recommendations?debt_ids=2&debt_ids=7&allow_transfer=true"),
+      expect.anything(),
+    );
+    expect(mock).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining("/student/recommendations/apply"),
+      expect.objectContaining({ method: "POST", body: JSON.stringify(data) }),
+    );
+  });
+
+  it("serializes teacher availability, notifications and admin filters", async () => {
+    const mock = vi.fn<typeof fetch>().mockImplementation(async () => Response.json({}));
+    vi.stubGlobal("fetch", mock);
+    await api.teacher.recommendations({ discipline_id: 1, date: "2026-12-17", time_slot_id: 4 });
+    await api.student.notifications.list({ unread_only: false });
+    await api.student.notifications.markRead(5);
+    await api.admin.retakes({ group_id: 3, date_from: "2026-12-17", teacher_id: undefined });
+    expect(
+      mock.mock.calls.map(([url]) =>
+        typeof url === "string" ? url.slice(API_BASE_URL.length) : url,
+      ),
+    ).toEqual([
+      "/teacher/recommendations?discipline_id=1&date=2026-12-17&time_slot_id=4",
+      "/student/notifications?unread_only=false",
+      "/student/notifications/5/read",
+      "/admin/retakes?group_id=3&date_from=2026-12-17",
+    ]);
+    expect(mock.mock.calls[2][1]?.method).toBe("PATCH");
+  });
+
+  it("updates the period and downloads authenticated XLSX without JSON parsing", async () => {
+    const mock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({}))
+      .mockResolvedValueOnce(new Response(new Uint8Array([80, 75, 0, 255])))
+      .mockResolvedValueOnce(Response.json({ detail: "Forbidden" }, { status: 403 }));
+    vi.stubGlobal("fetch", mock);
+    const period = { start_date: "2026-12-01", end_date: "2026-12-31" };
+    await api.admin.updateSchedulePeriod(period);
+    expect(mock.mock.calls[0][1]).toMatchObject({ method: "PUT", body: JSON.stringify(period) });
+    const file = await api.admin.exportRetakes({ token: "test" });
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(new Uint8Array([80, 75, 0, 255]));
+    expect(new Headers(mock.mock.calls[1][1]?.headers).get("Authorization")).toBe("Bearer test");
+    await expect(api.admin.exportRetakes()).rejects.toMatchObject({
+      status: 403,
+      message: "Forbidden",
+    });
   });
 });

@@ -20,6 +20,8 @@ export function retakeReadToSlot(retake: RetakeRead): Slot {
   };
 }
 
+const assessmentLabels = { exam: "ЭКЗ", credit: "ЗАЧ", coursework: "КУР" } as const;
+
 export function debtToRetake(debt: DebtRead, registration?: RegistrationRead): Retake {
   const status: RetakeStatus = !debt.eligible
     ? "blocked"
@@ -30,11 +32,12 @@ export function debtToRetake(debt: DebtRead, registration?: RegistrationRead): R
   return {
     id: debt.id,
     courseId: debt.discipline_id,
-    type: debt.assessment_type === "exam" ? "ЭКЗ" : "ЗАЧ",
+    type: assessmentLabels[debt.assessment_type],
     subject: debt.discipline_name,
     status,
     teacher: registration?.retake.teacher_name ?? "",
     details: {
+      courseUrl: debt.sdo_url ?? undefined,
       semester: debt.semester,
       semesters: 2,
       score: debt.current_points,

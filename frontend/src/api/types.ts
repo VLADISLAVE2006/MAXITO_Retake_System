@@ -1,5 +1,5 @@
-export type RoleCode = "student" | "teacher";
-export type AssessmentType = "credit" | "exam";
+export type RoleCode = "student" | "teacher" | "admin";
+export type AssessmentType = "credit" | "exam" | "coursework";
 export type LessonType = "lecture" | "practice" | "laboratory";
 export type RetakeStatus = "scheduled" | "cancelled";
 export type RegistrationStatus = "active" | "cancelled" | "archived";
@@ -46,6 +46,7 @@ export interface StudentProfile {
 }
 
 export interface DebtRead {
+  sdo_url: string | null;
   id: number;
   discipline_id: number;
   discipline_name: string;
@@ -115,11 +116,18 @@ export interface TeacherProfile {
   email: string;
 }
 
-export interface DisciplineRead {
+interface DisciplineBase {
   id: number;
   name: string;
   assessment_type: AssessmentType;
   debtors_count: number;
+}
+
+export interface DisciplineRead extends DisciplineBase {
+  groups?: string[] | null;
+  upcoming_retakes?: number | null;
+  registered_count?: number | null;
+  projected_count?: number | null;
 }
 
 export interface DebtorRead {
@@ -198,4 +206,137 @@ export interface ParticipantRead {
   full_name: string;
   group_name: string;
   status: RegistrationStatus;
+}
+
+export interface RecommendationQuery {
+  debt_ids: number[];
+  allow_transfer?: boolean;
+}
+export interface RecommendationItem {
+  student_debt_id: number;
+  action: "keep" | "transfer" | "create";
+  retake: RetakeRead;
+}
+export interface RecommendationRead {
+  items: RecommendationItem[];
+  unassigned_debt_ids: number[];
+  total_weight: number;
+  timed_out: boolean;
+}
+export interface ApplyRecommendationItem extends RegistrationCreate {
+  expected_registration_id: number | null;
+}
+export interface ApplyRecommendations {
+  items: ApplyRecommendationItem[];
+}
+export interface AppliedRecommendations {
+  registrations: RegistrationRead[];
+}
+export interface TeacherRecommendationQuery {
+  discipline_id: number;
+  date: string;
+  time_slot_id: number;
+}
+export interface TeacherRecommendationRead {
+  total_debtors: number;
+  available_debtors: number;
+  unavailable_debtors: number;
+  availability_percentage: number;
+  conflict_reasons: {
+    exam_conflict: number;
+    daily_limit_conflict: number;
+    time_slot_conflict: number;
+  };
+}
+export interface RetakeSnapshot {
+  discipline_name: string;
+  date: string;
+  time_slot_id: number;
+  para_number: number;
+  start_time: string;
+  end_time: string;
+  aud_number: string;
+  responsible_teacher_id: number;
+  teacher_name: string;
+}
+export interface NotificationRead {
+  id: number;
+  retake_id: number;
+  event_type: "retake_created" | "retake_changed" | "retake_cancelled";
+  before: RetakeSnapshot | null;
+  after: RetakeSnapshot | null;
+  is_read: boolean;
+  created_at: string;
+}
+export interface SchedulePeriodRead {
+  start_date: string | null;
+  end_date: string | null;
+}
+export interface SchedulePeriodUpdate {
+  start_date: string;
+  end_date: string;
+}
+export interface AdminDisciplineCard extends DisciplineBase {
+  groups: string[];
+  upcoming_retakes: number;
+  status: "scheduled" | "not_scheduled";
+}
+export interface AdminStatistics {
+  total_disciplines: number;
+  scheduled_disciplines: number;
+  unscheduled_disciplines: number;
+  total_students: number;
+  upcoming_retakes: number;
+}
+export interface AdminDashboard {
+  statistics: AdminStatistics;
+  disciplines: AdminDisciplineCard[];
+}
+export interface AdminDebt {
+  debt_id: number;
+  student_id: number;
+  full_name: string;
+  group_name: string;
+  semester_id: number;
+  current_points: number;
+  deadline: string;
+}
+export interface AdminRetake {
+  id: number;
+  responsible_teacher_id: number;
+  teacher_name: string;
+  date: string;
+  time_slot: TimeSlotRead;
+  aud_number: string;
+  projected_count: number;
+  registered_count: number;
+  status: RetakeStatus;
+}
+export interface AdminRetakeCreate extends RetakeCreate {
+  responsible_teacher_id: number;
+}
+export interface AdminRetakeResult extends AdminRetake {
+  discipline_id: number;
+  created_by: number;
+}
+export interface AdminGroup {
+  id: number;
+  name: string;
+}
+export interface AdminCalendarRetake extends AdminRetakeResult {
+  discipline_name: string;
+  assessment_type: AssessmentType;
+  groups: AdminGroup[];
+}
+export interface AdminDisciplineDetail extends DisciplineBase {
+  groups: string[];
+  debts: AdminDebt[];
+  retakes: AdminRetake[];
+}
+export interface AdminCalendarQuery {
+  discipline_id?: number;
+  teacher_id?: number;
+  group_id?: number;
+  date_from?: string;
+  date_to?: string;
 }

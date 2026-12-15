@@ -1,4 +1,20 @@
 import type {
+  AdminCalendarQuery,
+  AdminCalendarRetake,
+  AdminDashboard,
+  AdminDisciplineCard,
+  AdminDisciplineDetail,
+  AdminRetakeCreate,
+  AdminRetakeResult,
+  AppliedRecommendations,
+  ApplyRecommendations,
+  NotificationRead,
+  RecommendationQuery,
+  RecommendationRead,
+  SchedulePeriodRead,
+  SchedulePeriodUpdate,
+  TeacherRecommendationQuery,
+  TeacherRecommendationRead,
   ApiErrorDetail,
   CurrentUserRead,
   DebtorRead,
@@ -78,7 +94,7 @@ export interface RequestOptions extends RequestInit {
   token?: string | null;
 }
 
-export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function fetchResponse(path: string, options: RequestOptions = {}): Promise<Response> {
   const { token, headers: rawHeaders, ...init } = options;
   const headers = new Headers(rawHeaders);
 
@@ -98,6 +114,11 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     throw new ApiError(response.status, payload?.detail ?? null);
   }
 
+  return response;
+}
+
+export async function request<T>(path: string, options?: RequestOptions): Promise<T> {
+  const response = await fetchResponse(path, options);
   if (response.status === 204) {
     return undefined as T;
   }
@@ -107,7 +128,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
 function jsonRequest<T>(
   path: string,
-  method: "POST" | "PATCH",
+  method: "POST" | "PATCH" | "PUT",
   body: unknown,
   options?: RequestOptions,
 ): Promise<T> {
@@ -116,6 +137,17 @@ function jsonRequest<T>(
     method,
     body: JSON.stringify(body),
   });
+}
+
+function queryString(params: object) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined) continue;
+    for (const item of Array.isArray(value) ? value : [value]) {
+      query.append(key, String(item));
+    }
+  }
+  return query.size ? "?" + query.toString() : "";
 }
 
 export const api = {
@@ -137,6 +169,24 @@ export const api = {
   },
 
   student: {
+    recommendations: (params: RecommendationQuery, options?: RequestOptions) =>
+      request<RecommendationRead>("/student/recommendations" + queryString(params), options),
+    applyRecommendations: (data: ApplyRecommendations, options?: RequestOptions) =>
+      jsonRequest<AppliedRecommendations>("/student/recommendations/apply", "POST", data, options),
+    notifications: {
+      list: (params: { unread_only?: boolean } = {}, options?: RequestOptions) =>
+        request<NotificationRead[]>("/student/notifications" + queryString(params), options),
+      markRead: (id: number, options?: RequestOptions) =>
+        request<NotificationRead>(`/student/notifications/${id}/read`, {
+          ...options,
+          method: "PATCH",
+        }),
+      markAllRead: (options?: RequestOptions) =>
+        request<{ updated_count: number }>("/student/notifications/read-all", {
+          ...options,
+          method: "POST",
+        }),
+    },
     profile: (options?: RequestOptions) => request<StudentProfile>("/student/profile", options),
     debts: (options?: RequestOptions) => request<DebtRead[]>("/student/debts", options),
     debt: (debtId: number, options?: RequestOptions) =>
@@ -164,7 +214,38 @@ export const api = {
     },
   },
 
+  admin: {
+    disciplines: (
+      params: { status?: AdminDisciplineCard["status"] } = {},
+      options?: RequestOptions,
+    ) => request<AdminDashboard>("/admin/disciplines" + queryString(params), options),
+    discipline: (id: number, options?: RequestOptions) =>
+      request<AdminDisciplineDetail>(`/admin/disciplines/${id}`, options),
+    disciplineTeachers: (id: number, options?: RequestOptions) =>
+      request<ReplacementTeacher[]>(`/admin/disciplines/${id}/teachers`, options),
+    retakes: (params: AdminCalendarQuery = {}, options?: RequestOptions) =>
+      request<AdminCalendarRetake[]>("/admin/retakes" + queryString(params), options),
+    retake: (id: number, options?: RequestOptions) =>
+      request<AdminCalendarRetake>(`/admin/retakes/${id}`, options),
+    createRetake: (data: AdminRetakeCreate, options?: RequestOptions) =>
+      jsonRequest<AdminRetakeResult>("/admin/retakes", "POST", data, options),
+    updateRetake: (id: number, data: RetakeUpdate, options?: RequestOptions) =>
+      jsonRequest<AdminRetakeResult>(`/admin/retakes/${id}`, "PATCH", data, options),
+    cancelRetake: (id: number, options?: RequestOptions) =>
+      request<void>(`/admin/retakes/${id}`, { ...options, method: "DELETE" }),
+    exportRetakes: async (options?: RequestOptions) =>
+      (await fetchResponse("/admin/retakes/export.xlsx", options)).blob(),
+    schedulePeriod: (options?: RequestOptions) =>
+      request<SchedulePeriodRead>("/admin/schedule-period", options),
+    updateSchedulePeriod: (data: SchedulePeriodUpdate, options?: RequestOptions) =>
+      jsonRequest<SchedulePeriodRead>("/admin/schedule-period", "PUT", data, options),
+  },
+
   teacher: {
+    schedulePeriod: (options?: RequestOptions) =>
+      request<SchedulePeriodRead>("/teacher/schedule-period", options),
+    recommendations: (params: TeacherRecommendationQuery, options?: RequestOptions) =>
+      request<TeacherRecommendationRead>("/teacher/recommendations" + queryString(params), options),
     profile: (options?: RequestOptions) => request<TeacherProfile>("/teacher/profile", options),
     disciplines: (options?: RequestOptions) =>
       request<DisciplineRead[]>("/teacher/disciplines", options),
