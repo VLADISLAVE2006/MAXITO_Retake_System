@@ -8,7 +8,7 @@ export function useRetakeActions(
   back: string,
 ) {
   const navigate = useNavigate();
-  const [editing, setEditing] = useState(false);
+
   const [cancelling, setCancelling] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,28 +26,12 @@ export function useRetakeActions(
       setSubmitting(false);
     }
   }
-  async function updateRetake(data: Parameters<typeof api.admin.updateRetake>[1]) {
-    setSubmitting(true);
-    setError(null);
-    try {
-      const updated = await api[role].updateRetake(selected.id, data);
-      await refresh(updated);
-      setEditing(false);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Не удалось обновить пересдачу");
-    } finally {
-      setSubmitting(false);
-    }
-  }
   return {
-    editing,
-    setEditing,
     cancelling,
     setCancelling,
     submitting,
     error,
     setError,
     handleCancelRetake,
-    updateRetake,
   };
 }

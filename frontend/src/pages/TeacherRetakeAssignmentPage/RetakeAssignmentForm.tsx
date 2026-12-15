@@ -1,6 +1,7 @@
 import "@/pages/SubjectPage/SubjectPage.scss";
 import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
+import { eventKey, eventLabel } from "../useCalendar";
 import { StudentAvailability } from "./StudentAvailability";
 import { useRetakeAssignment, type AssignmentOptions } from "./useRetakeAssignment";
 import { Alert, Breadcrumb, Button, ConfigProvider, Input, Select, Tag } from "antd";
@@ -17,7 +18,7 @@ const weekdays = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"];
 
 interface Props extends AssignmentOptions {
   disciplines: { id: number; name: string }[];
-  setDisciplineId: (id: number) => void;
+  setDisciplineId?: (id: number) => void;
   teacherField?: ReactNode;
   loadError?: string;
   back: { to: string; label: string; ariaLabel: string; state?: unknown; replace?: boolean };
@@ -40,6 +41,7 @@ export function RetakeAssignmentForm(props: Props) {
     tomorrow,
     selectedSlot,
     myRetakes,
+    calendar,
     occupiedSlotIds,
     handleSubmit,
     canSubmit,
@@ -98,6 +100,7 @@ export function RetakeAssignmentForm(props: Props) {
                 <Select
                   {...searchableFilterProps}
                   aria-label="Дисциплина"
+                  disabled={!!props.editing}
                   value={disciplineId}
                   onChange={setDisciplineId}
                   options={disciplines.map((c) => ({
@@ -112,6 +115,7 @@ export function RetakeAssignmentForm(props: Props) {
                 <Input
                   size="large"
                   aria-label="Аудитория"
+                  name="aud_number"
                   value={audNumber}
                   onChange={(e) => setAudNumber(e.target.value)}
                   required
@@ -133,7 +137,7 @@ export function RetakeAssignmentForm(props: Props) {
                 Выбранное время
                 <output aria-live="polite">
                   {formatIsoDateRu(date)}{" "}
-                  {selectedSlot ? (
+                  {selectedSlot && !occupiedSlotIds.has(selectedSlot.id) ? (
                     <>
                       {selectedSlot.para_number} пара <small>{formatTimeSlot(selectedSlot)}</small>
                     </>
@@ -157,7 +161,7 @@ export function RetakeAssignmentForm(props: Props) {
                   </div>
                 )}
               <Button type="primary" htmlType="submit" loading={submitting} disabled={!canSubmit}>
-                Назначить пересдачу
+                {props.editing ? "Сохранить" : "Назначить пересдачу"}
               </Button>
             </form>
           </ConfigProvider>
@@ -201,38 +205,63 @@ export function RetakeAssignmentForm(props: Props) {
               })}
             </div>
             <div className="assignment-options">
-              {timeSlots.map((slot, i) => {
-                const busy = occupiedSlotIds.has(slot.id);
-                return (
-                  <Fragment key={slot.id}>
-                    {i > 0 && (
-                      <ScheduleBreak label={slot.para_number === 3 ? "30 мин" : "10 мин"} />
-                    )}
-                    <label className="assignment-option">
-                      <span className="availability">
-                        {busy ? (
-                          <strong>Занято</strong>
-                        ) : (
-                          <input
-                            aria-label={`${slot.para_number} пара`}
-                            name="time_slot_id"
-                            type="radio"
-                            checked={selectedSlot?.id === slot.id}
-                            onChange={() => setTimeSlotId(slot.id)}
-                          />
-                        )}
-                      </span>
-                      <span className="lesson-card">
-                        <span className="schedule-card-line">
-                          <Tag variant="filled">{slot.para_number} пара</Tag>
-                          {formatTimeSlot(slot)}
+              {!props.teacherId ? (
+                <Alert type="info" title="Выберите преподавателя для просмотра расписания" />
+              ) : calendar.failed ? (
+                <Alert
+                  type="error"
+                  title="Не удалось проверить занятость"
+                  action={<Button onClick={calendar.retry}>Повторить</Button>}
+                />
+              ) : calendar.loading ? (
+                <span role="status">Проверяем занятость…</span>
+              ) : (
+                timeSlots.map((slot, i) => {
+                  const events = calendar.events.filter((e) => e.time_slot.id === slot.id);
+                  const busy = occupiedSlotIds.has(slot.id);
+                  return (
+                    <Fragment key={slot.id}>
+                      {i > 0 && (
+                        <ScheduleBreak label={slot.para_number === 3 ? "30 мин" : "10 мин"} />
+                      )}
+                      <label className="assignment-option">
+                        <span className="availability">
+                          {busy ? (
+                            <strong>Занято</strong>
+                          ) : (
+                            <input
+                              aria-label={`${slot.para_number} пара`}
+                              name="time_slot_id"
+                              type="radio"
+                              checked={selectedSlot?.id === slot.id}
+                              onChange={() => setTimeSlotId(slot.id)}
+                            />
+                          )}
                         </span>
-                        <strong>{busy ? "Пересдача уже назначена" : "Свободная пара"}</strong>
-                      </span>
-                    </label>
-                  </Fragment>
-                );
-              })}
+                        <span className="lesson-card">
+                          <span className="schedule-card-line">
+                            <Tag variant="filled">{slot.para_number} пара</Tag>
+                            {formatTimeSlot(slot)}
+                          </span>
+                          {events.length ? (
+                            events.map((e) => (
+                              <span key={eventKey(e)}>
+                                <strong>
+                                  {eventLabel(e)} · {e.discipline_name}
+                                </strong>{" "}
+                                {e.aud_number}
+                              </span>
+                            ))
+                          ) : (
+                            <strong>{busy ? "Пересдача уже назначена" : "Свободная пара"}</strong>
+                          )}
+                          {events.length > 0 && !busy && <small>Можно назначить пересдачу</small>}
+                        </span>
+                      </label>
+                    </Fragment>
+                  );
+                })
+              )}
             </div>
           </section>
         </div>

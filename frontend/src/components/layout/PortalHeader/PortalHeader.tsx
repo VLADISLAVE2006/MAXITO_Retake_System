@@ -6,10 +6,14 @@ import { NavLink, useLocation } from "react-router";
 import crest from "@/assets/mirea-crest.png";
 import "./PortalHeader.scss";
 
-const sections = [
-  { label: "Мои занятия", Icon: BookMarked },
+const sections = (retakesPath?: string) => [
+  {
+    label: "Мои занятия",
+    Icon: BookMarked,
+    to: retakesPath && retakesPath !== "/admin/retakes" ? "/calendar" : undefined,
+  },
   { label: "Сервисы", Icon: LayoutGrid },
-  { label: "Мои пересдачи", Icon: GraduationCap, to: "/retakes" },
+  { label: "Мои пересдачи", Icon: GraduationCap, to: retakesPath ?? "/retakes" },
 ];
 
 const mobile = window.matchMedia("(max-width: 1095px)");
@@ -27,9 +31,9 @@ function BottomBar({ retakesPath }: { retakesPath: string }) {
 
   return (
     <nav className="bottom-bar" aria-label="Разделы портала">
-      {sections.map(({ label, Icon, to }) =>
+      {sections(retakesPath).map(({ label, Icon, to }) =>
         to ? (
-          <NavLink key={label} to={retakesPath} aria-label={label}>
+          <NavLink key={label} to={to} aria-label={label}>
             <Icon aria-hidden="true" />
           </NavLink>
         ) : (
@@ -62,7 +66,7 @@ export function PortalHeader({ student, retakesPath }: { student?: string; retak
           Пульс РТУ МИРЭА
         </h1>
         <nav className="portal-nav" aria-label="Разделы портала">
-          {sections.map(({ label, Icon, to }) => {
+          {sections(retakesPath).map(({ label, Icon, to }) => {
             const content = (
               <>
                 <Icon size={14} aria-hidden="true" />
@@ -72,7 +76,7 @@ export function PortalHeader({ student, retakesPath }: { student?: string; retak
             return to ? (
               <NavLink
                 className={({ isActive }) => (isActive ? "nav-item nav-current" : "nav-item")}
-                to={retakesPath ?? to}
+                to={to}
                 key={label}
               >
                 {content}

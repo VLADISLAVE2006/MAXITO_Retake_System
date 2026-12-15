@@ -12,6 +12,8 @@ export interface Slot {
   capacity: number;
   occupied: number;
   conflict: LessonType | null;
+  hasGap?: boolean;
+  conflictingDiscipline?: string | null;
 }
 export function moscowToday(now = new Date()) {
   return now.toLocaleDateString("sv-SE", { timeZone: "Europe/Moscow" });
@@ -54,4 +56,8 @@ export function groupByDiscipline<T extends { discipline_id: number }>(rows: T[]
 
 export function formatTimeSlot(slot: TimeSlotRead): string {
   return `${slot.start_time.slice(0, 5)}–${slot.end_time.slice(0, 5)}`;
+}
+
+export function monday(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() - ((date.getDay() + 6) % 7));
 }

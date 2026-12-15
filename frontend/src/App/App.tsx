@@ -16,6 +16,7 @@ const ProfilePage = lazy(() =>
   import("@/pages/ProfilePage").then((m) => ({ default: m.ProfilePage })),
 );
 const LoginPage = lazy(() => import("@/pages/LoginPage").then((m) => ({ default: m.LoginPage })));
+const CalendarPage = lazy(() => import("@/pages/CalendarPage"));
 const StudentRoutes = lazy(() => import("./StudentRoutes"));
 const AdminRetakesPage = lazy(() =>
   import("@/pages/AdminRetakesPage").then((m) => ({ default: m.AdminRetakesPage })),
@@ -91,6 +92,12 @@ function AppRoutes() {
       <main className="page shell">
         <Suspense fallback={<Spin size="large" />}>
           <Routes>
+            {user.role !== "admin" && (
+              <Route
+                path="/calendar"
+                element={<CalendarPage role={isTeacher ? "teacher" : "student"} />}
+              />
+            )}
             <Route path="/profile" element={<ProfilePage user={user} />} />
             <Route
               path="/notifications"
@@ -106,6 +113,10 @@ function AppRoutes() {
                       path="/admin/retakes/schedule/:sessionId"
                       element={<AdminRetakePage />}
                     />
+                    <Route
+                      path="/admin/retakes/schedule/:sessionId/edit"
+                      element={<AdminRetakePage key="edit" />}
+                    />
                     <Route path="/admin/retakes/schedule" element={<AdminSchedulePage />} />
                     <Route path="*" element={<Navigate to="/admin/retakes" replace />} />
                   </Routes>
@@ -116,6 +127,10 @@ function AppRoutes() {
                       <Route path="new" element={<TeacherRetakeAssignmentPage />} />
                       <Route path=":subjectId" element={<TeacherSubjectPage />} />
                       <Route path=":subjectId/new" element={<TeacherRetakeAssignmentPage />} />
+                      <Route
+                        path=":subjectId/:sessionId/edit"
+                        element={<TeacherRetakePage editing />}
+                      />
                       <Route path=":subjectId/:sessionId" element={<TeacherRetakePage />} />
                     </Route>
                     <Route path="*" element={<Navigate to="/teacher/retakes" replace />} />

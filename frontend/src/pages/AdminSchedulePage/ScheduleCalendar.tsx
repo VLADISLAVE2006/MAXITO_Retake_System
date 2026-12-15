@@ -1,18 +1,18 @@
 import { Button } from "antd";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { AdminCalendarRetake as Entry } from "@/api";
+
 const weekdays = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"];
-function monday(date: Date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() - ((date.getDay() + 6) % 7));
-}
+import { monday } from "@/schedule";
 export function ScheduleCalendar({
   day,
   select,
   entries,
+  countLabel = "пересдач",
 }: {
   day: Date;
   select: (d: Date) => void;
-  entries: Entry[];
+  entries: { date: string }[];
+  countLabel?: string;
 }) {
   const year = day.getFullYear(),
     month = day.getMonth();
@@ -56,7 +56,7 @@ export function ScheduleCalendar({
               type="button"
               className={d.getMonth() !== month ? "outside" : ""}
               aria-pressed={key === day.toLocaleDateString("sv-SE")}
-              aria-label={d.toLocaleDateString("ru-RU") + ", пересдач " + count}
+              aria-label={d.toLocaleDateString("ru-RU") + ", " + countLabel + " " + count}
               onClick={() => select(d)}
             >
               <span>{d.getDate()}</span>
