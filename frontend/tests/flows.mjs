@@ -249,3 +249,15 @@ test("student opens profile, checks notifications and logs out", async (t) => {
   await p.getByRole("button", { name: "Выйти из аккаунта" }).click();
   await p.getByText("Вход в сервис пересдач").waitFor();
 });
+
+test("admin returns from the schedule to the selected tab", async (t) => {
+  const p = await open(t, "admin", "/admin/retakes", {
+    "GET disciplines": { disciplines: [], statistics: {} },
+    "GET retakes": [],
+  });
+  const sessions = p.getByRole("button", { name: "Пересдачи", exact: true });
+  await sessions.click();
+  await p.getByRole("button", { name: "Расписание", exact: true }).click();
+  await p.getByLabel("Вернуться к моим пересдачам").click();
+  assert.equal(await sessions.getAttribute("aria-pressed"), "true");
+});

@@ -24,7 +24,7 @@ function options(pairs: [number, string][]) {
 export function AdminSchedulePage() {
   const [creating, create] = useState(false);
   const { entries, rows, positions, error, reload, download, busy } = useAdminSchedule();
-  const { day, subject, teacher, group, disciplineName, change, showDate, filtered } =
+  const { back, day, subject, teacher, group, disciplineName, change, showDate, filtered } =
     useScheduleFilters(rows);
   const selectedDate = iso(day);
   const today = filtered.filter((e) => e.date === selectedDate);
@@ -32,11 +32,11 @@ export function AdminSchedulePage() {
     <ConfigProvider theme={statusFilterTheme}>
       <Breadcrumb
         className="breadcrumb"
-        items={[{ title: <Link to="/admin/retakes">Мои пересдачи</Link> }, { title }]}
+        items={[{ title: <Link to={back}>Мои пересдачи</Link> }, { title }]}
       />
       <section className="schedule-page admin-schedule">
         <div className="schedule-heading">
-          <Link to="/admin/retakes" className="page-back" aria-label="Вернуться к моим пересдачам">
+          <Link to={back} className="page-back" aria-label="Вернуться к моим пересдачам">
             <ArrowLeft size={20} />
           </Link>
           <h1>{title}</h1>

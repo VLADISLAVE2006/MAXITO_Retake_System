@@ -3,6 +3,7 @@ import { moscowToday } from "@/schedule";
 import type { AdminCalendarRetake as Entry } from "@/api";
 export function useScheduleFilters(rows: Entry[]) {
   const [params, setParams] = useSearchParams();
+  const sessions = params.get("tab") === "sessions";
   const { state } = useLocation();
   const subject = Number(params.get("discipline")) || undefined;
   const parsed = new Date(params.get("date") + "T12:00:00");
@@ -22,13 +23,14 @@ export function useScheduleFilters(rows: Entry[]) {
       (!group || e.groups.some((g) => g.id === group)),
   );
   function showDate(date: string) {
-    setParams({ date }, { replace: true });
+    setParams(sessions ? { date, tab: "sessions" } : { date }, { replace: true });
   }
   return {
     day,
     subject,
     teacher,
     group,
+    back: sessions ? "/admin/retakes?tab=sessions" : "/admin/retakes",
     disciplineName: state?.disciplineName,
     change,
     showDate,

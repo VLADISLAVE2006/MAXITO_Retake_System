@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router";
 import { hasElapsed } from "@/schedule";
 import { useEffect, useState } from "react";
 import { Alert, Button, Spin } from "antd";
@@ -58,6 +59,7 @@ function DebtSummary({
 }
 
 export function AdminRetakesPage() {
+  const [params] = useSearchParams();
   const [data, setData] = useState<{ dashboard: AdminDashboard; entries: AdminCalendarRetake[] }>();
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
@@ -97,12 +99,13 @@ export function AdminRetakesPage() {
     ...e,
     elapsed: hasElapsed(e, now),
   }));
+  const sessions = params.get("tab") === "sessions";
   const sessionPath = (item: { date: string; discipline_id: number }) =>
-    `/admin/retakes/schedule?date=${item.date}&discipline=${item.discipline_id}`;
+    `/admin/retakes/schedule?date=${item.date}&discipline=${item.discipline_id}${sessions ? "&tab=sessions" : ""}`;
   return (
     <RetakesDashboard
       role="admin"
-      actionPath="schedule"
+      actionPath={sessions ? "schedule?tab=sessions" : "schedule"}
       sessionPath={sessionPath}
       disciplinePath={(id, next) => (next ? sessionPath(next) : "schedule?discipline=" + id)}
       disciplines={dashboard.disciplines}
