@@ -1,7 +1,7 @@
 import { ConfigProvider, Select } from "antd";
 import { retakeStatuses, type RetakeStatus } from "@/retakes";
 import { statusFilterTheme } from "@/assets/theme";
-import "./RetakeStatusFilter.scss";
+import { filterSelectProps } from "./filterSelectProps";
 
 export type RetakeFilter = "all" | Exclude<RetakeStatus, "closed">;
 
@@ -44,15 +44,11 @@ export function StatusFilter<T extends string>({
     <ConfigProvider theme={statusFilterTheme}>
       <Select<T>
         aria-label={label}
-        size="large"
+        {...filterSelectProps}
         value={value}
         onChange={onChange}
         options={options}
         virtual={false}
-        popupAlign={{ offset: [0, 8] }}
-        getPopupContainer={(trigger) => trigger.parentElement ?? document.body}
-        classNames={{ root: "retake-status-filter", popup: { root: "retake-filter-popup" } }}
-        styles={{ content: { opacity: 1 } }}
       />
     </ConfigProvider>
   );

@@ -65,8 +65,8 @@ export const statusFilterTheme: ThemeConfig = {
       optionSelectedBg: background,
       optionSelectedFontWeight: 400,
       optionActiveBg: color("--tag-grey"),
-      optionHeight: 42,
-      optionPadding: "9px 12px",
+      optionHeight: 36,
+      optionPadding: "6px 12px",
     },
   },
 };
