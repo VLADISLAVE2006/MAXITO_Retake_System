@@ -184,6 +184,7 @@ function AppRoutes() {
           <Routes>
             <Route path="/teacher/retakes" element={<TeacherRetakesLayout />}>
               <Route index element={<TeacherRetakesPage />} />
+              <Route path="new" element={<TeacherRetakeAssignmentPage />} />
               <Route path=":subjectId" element={<TeacherSubjectPage />} />
               <Route path=":subjectId/new" element={<TeacherRetakeAssignmentPage />} />
               <Route path=":subjectId/:sessionId" element={<TeacherRetakePage />} />

@@ -79,13 +79,19 @@ export function TeacherRetakeAssignmentPage() {
         className="breadcrumb"
         items={[
           { title: <Link to={home}>Мои пересдачи</Link> },
-          { title: <Link to={parent}>{currentDiscipline?.name ?? "Дисциплина"}</Link> },
+          ...(subjectId
+            ? [{ title: <Link to={parent}>{currentDiscipline?.name ?? "Дисциплина"}</Link> }]
+            : []),
           { title },
         ]}
       />
       <div className="subject-page">
         <div className="subject-heading">
-          <Link to={parent} aria-label="К дисциплине" className="subject-back">
+          <Link
+            to={subjectId ? parent : home}
+            aria-label={subjectId ? "К дисциплине" : "К моим пересдачам"}
+            className="subject-back"
+          >
             <ArrowLeft size={20} />
           </Link>
           <h1>{title}</h1>
@@ -152,7 +158,10 @@ export function TeacherRetakeAssignmentPage() {
                 htmlType="submit"
                 loading={submitting}
                 disabled={
-                  !selectedSlot || !audNumber.trim() || occupiedSlotIds.has(selectedSlot.id)
+                  !disciplineId ||
+                  !selectedSlot ||
+                  !audNumber.trim() ||
+                  occupiedSlotIds.has(selectedSlot.id)
                 }
               >
                 Назначить пересдачу
