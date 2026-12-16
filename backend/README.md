@@ -4,7 +4,15 @@
 
 ## Запуск Docker Compose
 
-Из каталога backend скопируйте `.env.example` в `.env` (`cp .env.example .env` или PowerShell `Copy-Item .env.example .env`). Затем:
+Если файла `backend/.env` ещё нет, в каталоге `backend` выполните `cp .env.example .env` или `Copy-Item .env.example .env` в PowerShell.
+
+Если `JWT_SECRET` пуст, сгенерируйте секрет с помощью Python 3.
+
+```sh
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Вставьте полученные 64 символа после `JWT_SECRET=` в `backend/.env`. Не добавляйте этот файл в Git. Затем запустите сервисы.
 
 ```sh
 docker compose up --build -d
