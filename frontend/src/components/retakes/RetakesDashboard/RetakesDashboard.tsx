@@ -166,7 +166,10 @@ export function RetakesDashboard({
                   <h2>{date}</h2>
                   {entries.map((item) => {
                     const discipline = disciplineById.get(item.discipline_id);
-                    const typeLabel = assessmentLabels[discipline?.assessment_type ?? "credit"];
+                    const typeLabel =
+                      assessmentLabels[
+                        item.assessment_type ?? discipline?.assessment_type ?? "credit"
+                      ];
                     return (
                       <Card key={item.id} className="retake-card booked">
                         <div className="schedule-card-line retake-details">

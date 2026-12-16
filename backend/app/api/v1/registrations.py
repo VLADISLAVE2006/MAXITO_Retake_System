@@ -51,12 +51,13 @@ def lock_retakes(db, ids):
             .order_by(DayRetake.id).with_for_update()).all()}
 
 
-def effective_status(db, reg, retake, now):
+def effective_status(db, reg, retake, now, *, slot=None):
     if reg.status != RS.active:
         return reg.status
     if retake.status == RetakeStatus.cancelled:
         return RS.cancelled
-    slot = db.get(TimeSlot, retake.time_slot_id)
+    if slot is None:
+        slot = db.get(TimeSlot, retake.time_slot_id)
     if datetime.combine(retake.date, slot.end_time) <= now.replace(tzinfo=None):
         return RS.archived
     return RS.active

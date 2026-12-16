@@ -61,8 +61,16 @@ async function open(t, role, path, handlers, timeSlots = [slot]) {
     const endpoint = url.pathname.replace(/^\/api\/v1\//, "");
     if (endpoint === "auth/me")
       return route.fulfill({ json: { role, full_name: "Тест Анна Сергеевна" } });
-    if (endpoint === "time-slots") return route.fulfill({ json: timeSlots });
+    if (endpoint === "time-slots")
+      return route.fulfill(typeof timeSlots === "function" ? timeSlots() : { json: timeSlots });
     const name = request.method() + " " + endpoint.slice(role.length + 1);
+    if (
+      role !== "admin" &&
+      name === "GET notifications" &&
+      endpoint === role + "/notifications" &&
+      !Object.hasOwn(handlers, name)
+    )
+      return route.fulfill({ json: [] });
     if (!endpoint.startsWith(role + "/") || !Object.hasOwn(handlers, name)) {
       errors.push(request.method() + " " + url.pathname);
       return route.fulfill({ status: 404, json: {} });
@@ -194,6 +202,7 @@ test("admin opens a single session and sees the saved room from PATCH", async (t
     "GET teachers/2/calendar": {
       events: [{ ...retake, event_type: "retake", blocks_retake: true }],
     },
+    "GET retakes/9/participants": [],
     "GET retakes/9": () => ({
       json: { ...retake, can_edit: true, can_cancel: true, aud_number: savedRoom },
     }),
@@ -543,6 +552,7 @@ test("admin can replace a teacher independently of edit permission", async (t) =
       },
     }),
     "GET disciplines/1": { ...discipline, semesters: [2, 4], debts: [], retakes: [retake] },
+    "GET retakes/9/participants": [],
     "GET disciplines/1/teachers": [{ id: 3, full_name: "Петров Павел" }],
     "PATCH retakes/9": (req) => {
       const data = req.postDataJSON();
@@ -668,4 +678,67 @@ test("tomorrow's slot must still be 24 hours away at submission", async (t) => {
   await p.getByRole("radio", { name: "7 пара" }).waitFor();
   assert.equal(await p.getByText(/До начала пары осталось меньше/).count(), 0);
   assert.ok(await submit.isEnabled());
+});
+
+test("session startup retries after a temporary time slot failure", async (t) => {
+  let unavailable = true;
+  const p = await open(t, "student", "/retakes/schedule", student, () =>
+    unavailable ? { status: 503, json: {} } : { json: [slot] },
+  );
+  await p.getByRole("button", { name: "Повторить" }).waitFor();
+  unavailable = false;
+  await p.getByRole("button", { name: "Повторить" }).click();
+  await p.getByText("Выбрать предметы").waitFor();
+  assert.equal(await p.evaluate(() => localStorage.getItem("retakes_access_token")), "test");
+});
+
+test("admin sees archived participants even with a zero active count", async (t) => {
+  const p = await open(t, "admin", "/admin/retakes/schedule/9", {
+    "GET retakes/9": { ...retake, elapsed: true },
+    "GET disciplines/1": { ...discipline, debts: [], retakes: [] },
+    "GET retakes/9/participants": [
+      { registration_id: 1, full_name: "Архивов Иван", group_name: "Г1", status: "archived" },
+    ],
+  });
+  await p.locator(".debtors").getByText("Архивов Иван", { exact: true }).waitFor();
+  assert.equal(await p.locator(".debtors b").first().innerText(), "1");
+});
+
+test("admin sees cancellation in the session header", async (t) => {
+  const p = await open(t, "admin", "/admin/retakes/schedule/9", {
+    "GET retakes/9": { ...retake, status: "cancelled", elapsed: false },
+    "GET disciplines/1": { ...discipline, debts: [], retakes: [] },
+    "GET retakes/9/participants": [],
+  });
+  await p.locator(".teacher-overview .subject-meta").getByText("ОТМЕНЕНО").waitFor();
+  assert.equal(await p.getByText("ОТКРЫТО", { exact: true }).count(), 0);
+});
+
+test("admin sessions use the exam type even without debts", async (t) => {
+  const p = await open(t, "admin", "/admin/retakes?tab=sessions", {
+    "GET disciplines": { disciplines: [], statistics: {} },
+    "GET retakes": [{ ...retake, elapsed: false, assessment_type: "exam" }],
+  });
+  await p.getByText("ЭКЗ", { exact: true }).waitFor();
+});
+
+test("retry after login keeps the issued token without resubmitting credentials", async (t) => {
+  let unavailable = true;
+  const p = await open(t, "student", "/retakes/schedule", student, () =>
+    unavailable ? { status: 503, json: {} } : { json: [slot] },
+  );
+  await p.getByRole("button", { name: "Выйти" }).click();
+  await p.route(
+    "**/api/v1/auth/login",
+    (route) => route.fulfill({ json: { access_token: "new-token" } }),
+    { times: 1 },
+  );
+  await p.getByPlaceholder("Введите email").fill("student@example.test");
+  await p.getByPlaceholder("Введите пароль").fill("test");
+  await p.getByRole("button", { name: "Войти" }).click();
+  await p.getByRole("button", { name: "Повторить" }).waitFor();
+  unavailable = false;
+  await p.getByRole("button", { name: "Повторить" }).click();
+  await p.getByText("Выбрать предметы").waitFor();
+  assert.equal(await p.evaluate(() => localStorage.getItem("retakes_access_token")), "new-token");
 });

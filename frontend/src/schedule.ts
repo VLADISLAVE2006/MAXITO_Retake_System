@@ -65,3 +65,10 @@ export function monday(date: Date) {
 export function hasDayNotice(date: string, startTime: string, now = Date.now()) {
   return Date.parse(date + "T" + startTime + "+03:00") - now >= 24 * 60 * 60 * 1000;
 }
+
+const dayPlural = new Intl.PluralRules("ru");
+
+export function formatDayGap(days: number) {
+  const form = dayPlural.select(days);
+  return `${days} ${form === "one" ? "день" : form === "few" ? "дня" : "дней"}`;
+}

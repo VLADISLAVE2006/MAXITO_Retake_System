@@ -45,17 +45,14 @@ def discipline_teachers(discipline_id: int, db: Session = Depends(get_db)):
     return [ReplacementTeacher(id=ident, full_name=name) for ident, name in rows]
 
 
-def responsible_teacher(db, retake_id):
-    retake = db.get(DayRetake, retake_id)
-    if retake is None:
-        raise HTTPException(404, 'Retake not found')
-    return db.get(Teacher, retake.responsible_teacher_id)
+def registration_counts():
+    return (select(Registration.day_retake_id, func.count(Registration.id).label('count'))
+              .where(Registration.status.in_([RegistrationStatus.active, RegistrationStatus.archived]))
+              .group_by(Registration.day_retake_id).subquery())
 
 
 def calendar_query():
-    counts = (select(Registration.day_retake_id, func.count(Registration.id).label('count'))
-              .where(Registration.status == RegistrationStatus.active)
-              .group_by(Registration.day_retake_id).subquery())
+    counts = registration_counts()
     return (select(DayRetake, Discipline, User.full_name, TimeSlot, func.coalesce(counts.c.count, 0))
             .join(Discipline, Discipline.id == DayRetake.discipline_id)
             .join(Teacher, Teacher.id == DayRetake.responsible_teacher_id)
@@ -79,7 +76,7 @@ def calendar_items(db, rows):
             groups.setdefault(discipline_id, []).append(AdminGroup(id=group_id, name=name))
     now = now_moscow()
     def permissions(r, discipline, name, slot, count):
-        item = teacher_api.read_retake((r, discipline.name, name, slot, count), db.get(Teacher, r.responsible_teacher_id), now)
+        item = teacher_api.read_retake((r, discipline.name, name, slot, count), None, now)
         return item.model_dump(include={"elapsed", "can_edit", "can_cancel", "can_replace_teacher", "edit_deadline"})
     return [AdminCalendarRetake(id=r.id, discipline_id=discipline.id, discipline_name=discipline.name,
                                 assessment_type=discipline.assessment_type, responsible_teacher_id=r.responsible_teacher_id,
@@ -160,7 +157,7 @@ def calendar_retake_detail(retake_id: int, db: Session = Depends(get_db)):
 
 @router.get('/retakes/{retake_id}/participants', response_model=list[ParticipantRead])
 def participants(retake_id: int, db: Session = Depends(get_db)):
-    return teacher_api.participants(retake_id, responsible_teacher(db, retake_id), db)
+    return teacher_api.read_participants(db, retake_id, teacher=None)
 
 
 @router.post('/retakes', response_model=AdminRetakeResult, status_code=201)
@@ -174,12 +171,12 @@ def create_retake(data: AdminRetakeCreate, user: User = Depends(require_admin), 
 
 @router.patch('/retakes/{retake_id}', response_model=AdminRetakeResult)
 def edit_retake(retake_id: int, data: RetakeUpdate, user: User = Depends(require_admin), db: Session = Depends(get_db)):
-    return teacher_api.edit_retake_for_actor(retake_id, data, responsible_teacher(db, retake_id), db, user.id)
+    return teacher_api.edit_retake_for_actor(retake_id, data, teacher=None, db=db, actor_id=user.id)
 
 
 @router.delete('/retakes/{retake_id}', status_code=204)
 def cancel_retake(retake_id: int, user: User = Depends(require_admin), db: Session = Depends(get_db)):
-    return teacher_api.cancel_retake_for_actor(retake_id, responsible_teacher(db, retake_id), db, user.id)
+    return teacher_api.cancel_retake_for_actor(retake_id, teacher=None, db=db, actor_id=user.id)
 
 
 @router.get('/schedule-period', response_model=SchedulePeriodRead)
@@ -264,9 +261,7 @@ def discipline_detail(discipline_id: int, db: Session = Depends(get_db)):
                        group_name=group, semester_id=debt.semester_id,
                        current_points=debt.current_points, deadline=debt.deadline)
              for debt, student, name, group in debt_rows]
-    counts = (select(Registration.day_retake_id, func.count(Registration.id).label('count'))
-              .where(Registration.status == RegistrationStatus.active)
-              .group_by(Registration.day_retake_id).subquery())
+    counts = registration_counts()
     retake_rows = db.execute(
         select(DayRetake, User.full_name, TimeSlot, func.coalesce(counts.c.count, 0))
         .join(Teacher, Teacher.id == DayRetake.responsible_teacher_id)

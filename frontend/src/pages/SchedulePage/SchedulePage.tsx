@@ -1,3 +1,4 @@
+import { formatDayGap } from "@/schedule";
 import { Link } from "react-router";
 import { Alert, Breadcrumb, Empty, ConfigProvider } from "antd";
 import { ArrowLeft } from "lucide-react";
@@ -98,11 +99,7 @@ export function SchedulePage({
                     : 0;
                   return (
                     <div key={entry.debtId} className="schedule-stack">
-                      {gap > 0 && (
-                        <ScheduleBreak
-                          label={gap === 1 ? "1 день" : gap < 5 ? `${gap} дня` : `${gap} дней`}
-                        />
-                      )}
+                      {gap > 0 && <ScheduleBreak label={formatDayGap(gap)} />}
                       <SlotCard
                         slot={entry}
                         selected={entry.debtId === slot.debtId}

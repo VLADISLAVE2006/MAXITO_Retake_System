@@ -550,3 +550,38 @@ def test_teacher_creating_retake_notifies_debtors(admin_client, monkeypatch):
     assert result.status_code == 201, result.text
     messages = admin_client.get('/api/v1/student/notifications', headers=student_headers).json()
     assert len(messages) == 1 and messages[0]['event_type'] == 'retake_created'
+
+
+def test_admin_manages_retake_without_discipline_assignment(admin_client, monkeypatch):
+    monkeypatch.setattr(teacher, 'now_moscow', admin.now_moscow)
+    headers = {'Authorization': 'Bearer ' + create_access_token(1)}
+    path = '/api/v1/admin/retakes/3'
+    assert admin_client.get(path + '/participants', headers=headers).json() == []
+    assert admin_client.patch(path, headers=headers, json={'responsible_teacher_id': 2}).status_code == 404
+    response = admin_client.patch(path, headers=headers, json={'aud_number': 'B'})
+    assert response.status_code == 200, response.text
+    assert response.json()['aud_number'] == 'B'
+    assert admin_client.delete(path, headers=headers).status_code == 204
+
+
+def test_elapsed_roster_survives_archival(admin_client, monkeypatch):
+    now = lambda: datetime(2026, 12, 17, 10, 30, tzinfo=ZoneInfo('Europe/Moscow'))
+    monkeypatch.setattr(teacher, 'now_moscow', now)
+    monkeypatch.setattr(admin, 'now_moscow', now)
+    headers = {'Authorization': 'Bearer ' + create_access_token(1)}
+    path = '/api/v1/admin/retakes/1'
+
+    def check_roster():
+        rows = admin_client.get(path + '/participants', headers=headers).json()
+        assert {p['registration_id']: p['status'] for p in rows} == {1: 'archived', 2: 'cancelled'}
+        assert admin_client.get(path, headers=headers).json()['registered_count'] == 1
+
+    check_roster()
+    gen = app.dependency_overrides[get_db]()
+    try:
+        db = next(gen)
+        db.get(Registration, 1).status = 'archived'
+        db.commit()
+    finally:
+        gen.close()
+    check_roster()

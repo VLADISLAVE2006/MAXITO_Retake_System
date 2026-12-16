@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev",
+    "test": "vp test run",
     "test:browser": "vp run build && node --test tests/flows.mjs",
     "build": "tsc -b && vp build",
     "lint": "vp lint",

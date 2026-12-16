@@ -1,5 +1,5 @@
 import { it, expect } from "vite-plus/test";
-import { hasDayNotice, addDaysIso, weekDates, moscowToday } from "./schedule";
+import { formatDayGap, hasDayNotice, addDaysIso, weekDates, moscowToday } from "./schedule";
 it("keeps the selected Sunday in the Monday-based week across years", () => {
   expect(weekDates("2027-01-03")).toEqual([
     "2026-12-28",
@@ -20,4 +20,17 @@ it("accepts exactly 24 hours before a Moscow slot but no less", () => {
   expect(hasDayNotice("2026-12-16", "15:00:00", now)).toBe(true);
   expect(hasDayNotice("2026-12-16", "15:00:00", now + 1)).toBe(false);
   expect(hasDayNotice("2026-12-16", "14:59:59", now)).toBe(false);
+});
+
+it("declines Russian day counts including teens and compound numbers", () => {
+  expect([1, 2, 5, 11, 12, 21, 22, 111].map(formatDayGap)).toEqual([
+    "1 день",
+    "2 дня",
+    "5 дней",
+    "11 дней",
+    "12 дней",
+    "21 день",
+    "22 дня",
+    "111 дней",
+  ]);
 });

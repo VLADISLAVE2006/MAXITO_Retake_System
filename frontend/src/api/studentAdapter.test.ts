@@ -58,7 +58,7 @@ describe("studentAdapter", () => {
     expect(debtToRetake({ ...debt, assessment_type: "coursework", sdo_url: null }).type).toBe(
       "КУР",
     );
-    expect(retake.teacher).toBe("Демо Преподаватель");
+    expect(retake.teacher).toBe("Демо П.");
     expect(retake.slot?.room).toBe("DEMO-101");
   });
   it("preserves expiration and identifies archive entries by registration", () => {

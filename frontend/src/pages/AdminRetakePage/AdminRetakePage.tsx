@@ -109,9 +109,7 @@ function SessionDetail({
   update: (updated: AdminRetakeResult) => Promise<void>;
 }) {
   const { detail, participants } = useAdminSessionDetails(entry);
-  const roster = (entry.registered_count ? (participants ?? []) : [])
-    .filter((p) => p.status !== "cancelled")
-    .map(participantRow);
+  const roster = (participants ?? []).filter((p) => p.status !== "cancelled").map(participantRow);
   const from = new URLSearchParams(search).get("from");
   const home = "/admin/retakes" + (from === "sessions" || from === "archive" ? "?tab=" + from : "");
   const back = from ? home : "/admin/retakes/schedule" + search;
@@ -124,6 +122,7 @@ function SessionDetail({
     (a, b) => a.date.localeCompare(b.date) || a.time_slot.para_number - b.time_slot.para_number,
   );
   const { elapsed } = entry;
+  const cancelled = entry.status === "cancelled";
   const selected = {
     ...entry,
     load_warning: entry.registered_count >= entry.projected_count,
@@ -163,8 +162,11 @@ function SessionDetail({
         <Card className="subject-overview teacher-overview">
           <div className="subject-identity">
             <div className="subject-meta">
-              <Tag variant="solid" color={elapsed ? colors.accent : colors.booked}>
-                {elapsed ? "ЗАКРЫТО" : "ОТКРЫТО"}
+              <Tag
+                variant="solid"
+                color={cancelled ? colors.blocked : elapsed ? colors.accent : colors.booked}
+              >
+                {cancelled ? "ОТМЕНЕНО" : elapsed ? "ЗАКРЫТО" : "ОТКРЫТО"}
               </Tag>
               <Tag variant="filled">{assessmentLabels[entry.assessment_type]}</Tag>
             </div>
@@ -221,13 +223,9 @@ function SessionDetail({
           <StudentList
             roster={roster}
             selected
-            count={entry.registered_count}
-            loading={entry.registered_count > 0 && participants === undefined}
-            unavailable={
-              entry.registered_count > 0 && participants === null
-                ? "Список записанных пока недоступен"
-                : undefined
-            }
+            count={participants ? roster.length : entry.registered_count}
+            loading={participants === undefined}
+            unavailable={participants === null ? "Список записанных пока недоступен" : undefined}
           />
         </div>
       </div>

@@ -17,14 +17,13 @@ export function useAdminSessionDetails(entry: Entry) {
       .catch(() => {
         if (!signal.aborted) setDetail(null);
       });
-    if (entry.registered_count > 0) {
-      api.admin
-        .participants(entry.id, { signal })
-        .then(setParticipants)
-        .catch(() => {
-          if (!signal.aborted) setParticipants(null);
-        });
-    }
+
+    api.admin
+      .participants(entry.id, { signal })
+      .then(setParticipants)
+      .catch(() => {
+        if (!signal.aborted) setParticipants(null);
+      });
     return () => controller.abort();
   }, [entry.discipline_id, entry.id, entry.registered_count]);
   return { detail, participants };

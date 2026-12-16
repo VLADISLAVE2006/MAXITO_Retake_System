@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import aliased
 from app.api.dependencies import require_teacher
+from app.api.v1.registrations import effective_status
 from app.core.database import get_db
 from app.models import (Teacher, User, ControlledDiscipline, Discipline, StudentDebt, Student, Notification,
                         StudentGroup, Semester, Registration, DayRetake, TimeSlot, ScheduleLesson, SchedulePeriod)
@@ -147,17 +148,18 @@ def replacement_teachers(discipline_id: int, teacher: Teacher = Depends(teacher_
 
 def retake_query(teacher):
     counts = select(Registration.day_retake_id, func.count().label('n')).where(Registration.status == RegistrationStatus.active).group_by(Registration.day_retake_id).subquery()
-    return (select(DayRetake, Discipline.name, User.full_name, TimeSlot, func.coalesce(counts.c.n, 0))
+    stmt = (select(DayRetake, Discipline.name, User.full_name, TimeSlot, func.coalesce(counts.c.n, 0))
             .join(Discipline, Discipline.id == DayRetake.discipline_id).join(Teacher, Teacher.id == DayRetake.responsible_teacher_id)
             .join(User, User.id == Teacher.user_id).join(TimeSlot, TimeSlot.id == DayRetake.time_slot_id)
-            .outerjoin(counts, counts.c.day_retake_id == DayRetake.id).where(DayRetake.discipline_id.in_(controlled(teacher))))
+            .outerjoin(counts, counts.c.day_retake_id == DayRetake.id))
+    return stmt if teacher is None else stmt.where(DayRetake.discipline_id.in_(controlled(teacher)))
 
 def read_retake(row, teacher, now):
     r, discipline, name, slot, count = row
     elapsed = datetime.combine(r.date, slot.end_time) <= now.replace(tzinfo=None)
     start = datetime.combine(r.date, slot.start_time, tzinfo=ZoneInfo('Europe/Moscow'))
     deadline = start - timedelta(hours=24)
-    owns = r.responsible_teacher_id == teacher.id and r.status == RetakeStatus.scheduled
+    owns = (teacher is None or r.responsible_teacher_id == teacher.id) and r.status == RetakeStatus.scheduled
     can_edit = owns and now <= deadline
     return TeacherRetakeRead(id=r.id, discipline_id=r.discipline_id, discipline_name=discipline,
         responsible_teacher_id=r.responsible_teacher_id, teacher_name=name, created_by=r.created_by,
@@ -202,15 +204,27 @@ def lock_teacher(db, teacher):
     db.execute(select(Teacher.id).where(Teacher.id == teacher.id).with_for_update()).scalar_one()
 
 def editable(db, teacher, retake_id, *, replacement_only=False, target_id=None):
-    # Lock teacher rows in consistent order before locking the retake.
-    ids = sorted({teacher.id, target_id or teacher.id})
-    db.execute(select(Teacher.id).where(Teacher.id.in_(ids)).order_by(Teacher.id).with_for_update()).all()
-    r = db.scalar(select(DayRetake).where(DayRetake.id == retake_id, DayRetake.discipline_id.in_(controlled(teacher)))
-                  .with_for_update().execution_options(populate_existing=True))
-    if r is None:
-        raise HTTPException(404, 'Retake not found')
-    if r.responsible_teacher_id != teacher.id:
-        raise HTTPException(403, 'Only responsible teacher can edit')
+    stmt = select(DayRetake).where(DayRetake.id == retake_id)
+    if teacher is not None:
+        stmt = stmt.where(DayRetake.discipline_id.in_(controlled(teacher)))
+    # Lock teachers in ID order first. A replacement can commit before we lock the retake.
+    for _ in range(2):
+        owner_id = teacher.id if teacher is not None else db.scalar(
+            select(DayRetake.responsible_teacher_id).where(DayRetake.id == retake_id))
+        if owner_id is None:
+            raise HTTPException(404, 'Retake not found')
+        ids = {owner_id, target_id or owner_id}
+        db.execute(select(Teacher.id).where(Teacher.id.in_(ids)).order_by(Teacher.id).with_for_update()).all()
+        r = db.scalar(stmt.with_for_update().execution_options(populate_existing=True))
+        if r is None:
+            raise HTTPException(404, 'Retake not found')
+        if r.responsible_teacher_id == owner_id:
+            break
+        if teacher is not None:
+            raise HTTPException(403, 'Only responsible teacher can edit')
+        db.rollback()
+    else:
+        raise HTTPException(409, 'Responsible teacher changed; retry the request')
     slot = db.get(TimeSlot, r.time_slot_id)
     if r.status != RetakeStatus.scheduled or datetime.combine(r.date, slot.start_time) <= now_moscow().replace(tzinfo=None):
         raise HTTPException(409, 'Retake cannot be changed')
@@ -289,10 +303,11 @@ def edit_retake_for_actor(retake_id, data, teacher, db, actor_id):
         raise HTTPException(422, 'Provide non-null fields to update')
     replacement_only = set(changes) == {'responsible_teacher_id'}
     r = editable(db, teacher, retake_id, replacement_only=replacement_only, target_id=changes.get('responsible_teacher_id'))
-    target = db.get(Teacher, changes.get('responsible_teacher_id', teacher.id))
+    target = db.get(Teacher, changes.get('responsible_teacher_id', r.responsible_teacher_id))
     if target is None:
         raise HTTPException(422, 'Replacement teacher not found')
-    check_discipline(db, target, r.discipline_id)
+    if target.id != r.responsible_teacher_id:
+        check_discipline(db, target, r.discipline_id)
     day = changes.get('date', r.date)
     slot = changes.get('time_slot_id', r.time_slot_id)
     validate_slot(db, target, day, slot, r.id, advance=not replacement_only)
@@ -323,7 +338,7 @@ def cancel_retake_for_actor(retake_id, teacher, db, actor_id):
     r = editable(db, teacher, retake_id)
     before = retake_snapshot(db, r)
     notify_registered_students(db, r, 'retake_cancelled', before, None)
-    notify_teachers(db, r, 'retake_cancelled', before, None, [teacher.id], actor_id)
+    notify_teachers(db, r, 'retake_cancelled', before, None, [r.responsible_teacher_id], actor_id)
     r.status = RetakeStatus.cancelled
     db.execute(update(Registration).where(Registration.day_retake_id == r.id, Registration.status == RegistrationStatus.active).values(status=RegistrationStatus.cancelled))
     db.commit()
@@ -331,10 +346,22 @@ def cancel_retake_for_actor(retake_id, teacher, db, actor_id):
 
 @router.get('/retakes/{retake_id}/participants', response_model=list[ParticipantRead])
 def participants(retake_id: int, teacher: Teacher = Depends(teacher_profile), db: Session = Depends(get_db)):
-    detail(db, teacher, retake_id)
+    return read_participants(db, retake_id, teacher)
+
+
+def read_participants(db, retake_id, teacher):
+    stmt = select(DayRetake).where(DayRetake.id == retake_id)
+    if teacher is not None:
+        stmt = stmt.where(DayRetake.discipline_id.in_(controlled(teacher)))
+    retake = db.scalar(stmt)
+    if retake is None:
+        raise HTTPException(404, 'Retake not found')
+    now = now_moscow()
+    slot = db.get(TimeSlot, retake.time_slot_id)
     stmt = (select(Registration, StudentDebt, User.full_name, StudentGroup.name).join(StudentDebt, StudentDebt.id == Registration.student_debt_id)
             .join(Student, Student.id == StudentDebt.student_id).join(User, User.id == Student.user_id)
             .join(StudentGroup, StudentGroup.id == Student.group_id).where(Registration.day_retake_id == retake_id)
             .order_by(User.full_name, Registration.id))
-    return [ParticipantRead(registration_id=r.id, debt_id=d.id, student_id=d.student_id, full_name=name, group_name=group, status=r.status)
+    return [ParticipantRead(registration_id=r.id, debt_id=d.id, student_id=d.student_id, full_name=name, group_name=group,
+                            status=effective_status(db, r, retake, now, slot=slot))
             for r,d,name,group in db.execute(stmt)]
