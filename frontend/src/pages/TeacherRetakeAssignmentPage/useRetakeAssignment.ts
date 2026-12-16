@@ -3,7 +3,7 @@ import { useCalendar } from "../useCalendar";
 import { useEffect, useMemo, useState } from "react";
 
 import { api, ApiError, type AdminRetakeResult, type RetakeCreate, type RetakeRead } from "@/api";
-import { addDaysIso, hasDayNotice, moscowToday } from "@/schedule";
+import { addDaysIso, hasDayNotice, moscowToday, weekDates } from "@/schedule";
 import { useSession } from "@/api/sessionContext";
 export interface AssignmentOptions {
   disciplineId: number | undefined;
@@ -40,10 +40,11 @@ export function useRetakeAssignment({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const week = weekDates(date);
   const calendar = useCalendar(
     teacherId === undefined ? undefined : admin ? teacherId : "teacher",
-    date,
-    date,
+    week[0],
+    week[6],
   );
   const selectedSlot = timeSlots.find((s) => s.id === timeSlotId) ?? timeSlots[0];
   const myRetakes = useMemo(
@@ -51,8 +52,11 @@ export function useRetakeAssignment({
     [retakes, teacherId],
   );
   const events = useMemo(
-    () => calendar.events.filter((e) => e.event_type !== "retake" || e.id !== editing?.id),
-    [calendar.events, editing?.id],
+    () =>
+      calendar.events.filter(
+        (e) => e.date === date && (e.event_type !== "retake" || e.id !== editing?.id),
+      ),
+    [calendar.events, date, editing?.id],
   );
   const occupiedSlotIds = useMemo(() => {
     const ids = new Set(myRetakes.filter((r) => r.date === date).map((r) => r.time_slot.id));
@@ -164,7 +168,15 @@ export function useRetakeAssignment({
     selectedSlot,
     lateSlots,
     availability: showAvailability ? results : undefined,
-    myRetakes,
+    week,
+    lessonDates: new Set(
+      calendar.events.filter((e) => e.event_type === "lesson").map((e) => e.date),
+    ),
+    retakeDates: new Set(
+      [...myRetakes, ...calendar.events.filter((e) => e.event_type === "retake")].map(
+        (e) => e.date,
+      ),
+    ),
     calendar: { ...calendar, events },
     occupiedSlotIds,
     handleSubmit,

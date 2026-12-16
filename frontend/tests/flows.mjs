@@ -355,26 +355,33 @@ test("admin assigns a retake from the schedule using the teacher calendar", asyn
   const requests = [];
   const p = await open(t, "admin", "/admin/retakes/schedule?discipline=1&date=2026-12-17", {
     "GET disciplines": { disciplines: [discipline] },
-    "GET disciplines/1/teachers": [{ id: 2, full_name: "Иванов" }],
+    "GET disciplines/1/teachers": [{ id: 2, full_name: retake.teacher_name }],
     "GET retakes": [],
     "GET availability": (_, url) => {
       requests.push(url.search);
       return { json: [{ time_slot_id: 7, availability_percentage: 67 }] };
     },
     "GET teachers/2/calendar": (_, url) => {
-      const date = url.searchParams.get("date_from");
-      assert.equal(date, url.searchParams.get("date_to"));
-      const lecture = date === "2026-12-17";
+      assert.equal(url.searchParams.get("date_from"), "2026-12-14");
+      assert.equal(url.searchParams.get("date_to"), "2026-12-20");
       return {
         json: {
           events: [
             {
               ...retake,
-              date,
+              date: "2026-12-17",
               event_type: "lesson",
-              lesson_type: lecture ? "lecture" : "practice",
-              blocks_retake: lecture,
+              lesson_type: "lecture",
+              blocks_retake: true,
             },
+            {
+              ...retake,
+              date: "2026-12-20",
+              event_type: "lesson",
+              lesson_type: "practice",
+              blocks_retake: false,
+            },
+            { ...retake, date: "2026-12-17", event_type: "retake", blocks_retake: true },
           ],
         },
       };
@@ -396,12 +403,16 @@ test("admin assigns a retake from the schedule using the teacher calendar", asyn
     "/admin/retakes/schedule?discipline=1&date=2026-12-17",
   );
   await p.getByRole("combobox", { name: "Преподаватель" }).click();
-  await p.getByText("Иванов", { exact: true }).click();
-  await p.getByText("Лекция · Алгебра").waitFor();
+  await p.getByText(retake.teacher_name, { exact: true }).click();
+  await p.locator(".lesson-header").getByText("ЛК", { exact: true }).waitFor();
+  const days = p.locator(".week-days button");
+  assert.equal(await days.nth(3).locator("i").count(), 2);
+  assert.equal(await days.nth(4).locator("i").count(), 0);
+  assert.equal(await days.last().getByTitle("Есть пары").count(), 1);
   const submit = p.getByRole("button", { name: "Назначить пересдачу" });
   assert.ok(await submit.isDisabled());
   await p.locator(".week-days button").last().click();
-  await p.getByText("Практика · Алгебра").waitFor();
+  await p.locator(".lesson-header").getByText("ПР", { exact: true }).waitFor();
   await p.locator(".availability").getByText("67%").waitFor();
   assert.equal(requests.filter((q) => q === "?discipline_id=1&date=2026-12-20").length, 1);
   await p.getByLabel("Аудитория").fill("Б-203");
@@ -431,8 +442,21 @@ test("teacher compares availability before selecting a free slot", async (t) => 
       "GET retakes": [],
       "GET calendar": {
         events: [
-          { ...retake, event_type: "lesson", time_slot: slots[1], blocks_retake: false },
-          { ...retake, id: 10, event_type: "lesson", time_slot: slots[2], blocks_retake: true },
+          {
+            ...retake,
+            date: "2026-12-17",
+            event_type: "lesson",
+            time_slot: slots[1],
+            blocks_retake: false,
+          },
+          {
+            ...retake,
+            date: "2026-12-17",
+            id: 10,
+            event_type: "lesson",
+            time_slot: slots[2],
+            blocks_retake: true,
+          },
         ],
       },
       "GET schedule-period": { start_date: "2026-12-01", end_date: "2026-12-14" },
@@ -454,6 +478,7 @@ test("teacher compares availability before selecting a free slot", async (t) => 
   const cards = p.locator(".assignment-option");
   await cards.nth(0).getByText("80%").waitFor();
   await cards.nth(1).getByText("30%").waitFor();
+  assert.equal(await p.locator(".week-days button[aria-pressed=true] i").count(), 1);
   assert.equal(await cards.getByRole("progressbar").count(), 2);
   await cards.nth(2).getByText("Занято").waitFor();
   await cards.nth(1).getByRole("radio").check();

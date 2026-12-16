@@ -7,12 +7,19 @@ import { useRetakeAssignment, type AssignmentOptions } from "./useRetakeAssignme
 import { Alert, Breadcrumb, Button, ConfigProvider, Input, Select, Tag } from "antd";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { searchableFilterProps } from "@/components/retakes/RetakeStatusFilter/filterSelectProps";
-import { statusFilterTheme } from "@/assets/theme";
+import { colors, statusFilterTheme } from "@/assets/theme";
 import { ScheduleBreak } from "@/components/schedule/ScheduleBreak";
-import { formatTimeSlot, addDaysIso, weekDates, formatIsoDateRu } from "@/schedule";
+import { formatTimeSlot, addDaysIso, formatIsoDateRu } from "@/schedule";
 import "@/components/schedule/LessonCard/LessonCard.scss";
 import "./TeacherRetakeAssignmentPage.scss";
 
+const badges = {
+  lecture: ["ЛК", colors.accent],
+  practice: ["ПР", colors.booked],
+  laboratory: ["ЛАБ", colors.lab],
+  retake: ["ПЕР", colors.retake],
+  lesson: ["Занятие", colors.accent],
+};
 const title = "Назначение пересдачи";
 const weekdays = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"];
 
@@ -42,13 +49,14 @@ export function RetakeAssignmentForm(props: Props) {
     selectedSlot,
     availability,
     lateSlots,
-    myRetakes,
+    week,
+    lessonDates,
+    retakeDates,
     calendar,
     occupiedSlotIds,
     handleSubmit,
     canSubmit,
   } = useRetakeAssignment(props);
-  const week = weekDates(date);
 
   const month = new Date(`${date}T00:00:00Z`).toLocaleString("ru", {
     month: "long",
@@ -177,19 +185,28 @@ export function RetakeAssignmentForm(props: Props) {
             <div className="week-days">
               {weekdays.map((name, i) => {
                 const d = week[i];
-                const hasRetakes = myRetakes.some((r) => r.date === d);
+                const hasLessons = lessonDates.has(d);
+                const hasRetakes = retakeDates.has(d);
                 return (
                   <button
                     key={name}
                     type="button"
                     aria-label={formatIsoDateRu(d)}
+                    aria-description={
+                      [hasLessons && "Есть пары", hasRetakes && "Есть пересдачи"]
+                        .filter(Boolean)
+                        .join(", ") || undefined
+                    }
                     disabled={d < tomorrow}
                     aria-pressed={date === d}
                     onClick={() => setDate(d)}
                   >
                     {name}
                     <strong>{Number(d.slice(-2))}</strong>
-                    <span>{hasRetakes && <i className="booked-dot" />}</span>
+                    <span>
+                      {hasLessons && <i title="Есть пары" />}
+                      {hasRetakes && <i className="booked-dot" title="Есть пересдачи" />}
+                    </span>
                   </button>
                 );
               })}
@@ -235,28 +252,47 @@ export function RetakeAssignmentForm(props: Props) {
                           )}
                         </span>
                         <span className="lesson-card">
-                          <span className="schedule-card-line">
-                            <Tag variant="filled">{slot.para_number} пара</Tag>
-                            {formatTimeSlot(slot)}
-                          </span>
-                          {events.length ? (
-                            events.map((e) => (
-                              <span key={eventKey(e)}>
-                                <strong>
-                                  {eventLabel(e)} · {e.discipline_name}
-                                </strong>{" "}
-                                {e.aud_number}
-                              </span>
-                            ))
-                          ) : (
-                            <strong>
-                              {busy
-                                ? "Пересдача уже назначена"
-                                : late
-                                  ? "Назначение недоступно"
-                                  : "Свободная пара"}
-                            </strong>
-                          )}
+                          {(events.length ? events : [null]).map((event) => {
+                            const badge =
+                              event &&
+                              badges[
+                                event.event_type === "retake"
+                                  ? "retake"
+                                  : (event.lesson_type ?? "lesson")
+                              ];
+                            return (
+                              <Fragment key={event ? eventKey(event) : slot.id}>
+                                <span className="card-row lesson-header">
+                                  {event && badge && (
+                                    <Tag variant="solid" color={badge[1]} title={eventLabel(event)}>
+                                      {badge[0]}
+                                    </Tag>
+                                  )}
+                                  <Tag variant="filled">{slot.para_number} пара</Tag>
+                                  <span className="lesson-time">{formatTimeSlot(slot)}</span>
+                                </span>
+                                {event ? (
+                                  <>
+                                    <strong>{event.discipline_name}</strong>
+                                    <span className="card-row lesson-footer">
+                                      <span>{event.aud_number}</span>
+                                      <span>
+                                        {event.groups.map((group) => group.name).join(", ")}
+                                      </span>
+                                    </span>
+                                  </>
+                                ) : (
+                                  <strong>
+                                    {busy
+                                      ? "Пересдача уже назначена"
+                                      : late
+                                        ? "Назначение недоступно"
+                                        : "Свободная пара"}
+                                  </strong>
+                                )}
+                              </Fragment>
+                            );
+                          })}
                           {events.length > 0 && !busy && !late && (
                             <small>Можно назначить пересдачу</small>
                           )}
