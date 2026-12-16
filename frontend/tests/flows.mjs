@@ -183,7 +183,9 @@ test("teacher can select Sunday without advancing the week", async (t) => {
 });
 test("admin opens a single session and sees the saved room from PATCH", async (t) => {
   let savedRoom = retake.aud_number;
-  const p = await open(t, "admin", "/admin/retakes/schedule/9", {
+  const p = await open(t, "admin", "/admin/retakes", {
+    "GET disciplines": { disciplines: [discipline], statistics: {} },
+    "GET retakes": [{ ...retake, elapsed: false }],
     "GET availability": [{ time_slot_id: 7, availability_percentage: 0 }],
     "GET teachers/2/calendar": {
       events: [{ ...retake, event_type: "retake", blocks_retake: true }],
@@ -196,6 +198,13 @@ test("admin opens a single session and sees the saved room from PATCH", async (t
       json: { ...retake, aud_number: (savedRoom = req.postDataJSON().aud_number) },
     }),
   });
+  await p.locator(".teacher-list .card-action").click();
+  assert.equal(new URL(p.url()).pathname, "/admin/retakes/schedule/9");
+  const subject = p.locator(".breadcrumb").getByRole("link", { name: discipline.name });
+  assert.equal(
+    await subject.getAttribute("href"),
+    `/admin/retakes/schedule?discipline=1&date=${retake.date}`,
+  );
   await p.getByText("Изменить пересдачу", { exact: true }).click();
   await p.getByRole("heading", { name: "Назначение пересдачи" }).waitFor();
   assert.match(new URL(p.url()).pathname, /\/9\/edit$/);
@@ -206,6 +215,8 @@ test("admin opens a single session and sees the saved room from PATCH", async (t
   await p.getByLabel("Аудитория").fill("Б-222");
   await p.getByText("Сохранить", { exact: true }).click();
   await p.locator(".session-info").getByText("Б-222").waitFor();
+  await p.locator(".page-back").click();
+  assert.equal(new URL(p.url()).pathname, "/admin/retakes");
 });
 
 for (const tab of ["sessions", "archive"]) {

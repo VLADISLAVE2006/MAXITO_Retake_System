@@ -116,7 +116,9 @@ function SessionDetail({
       name: shortName(p.full_name),
       fullName: p.full_name,
     }));
-  const back = "/admin/retakes/schedule" + search;
+  const from = new URLSearchParams(search).get("from");
+  const home = "/admin/retakes" + (from === "sessions" || from === "archive" ? "?tab=" + from : "");
+  const back = from ? home : "/admin/retakes/schedule" + search;
   const sessions = [
     ...(detail?.retakes ?? [])
       .filter((r) => r.id !== entry.id && r.status === "scheduled")
@@ -136,14 +138,28 @@ function SessionDetail({
       <Breadcrumb
         className="breadcrumb"
         items={[
-          { title: <Link to="/admin/retakes">Мои пересдачи</Link> },
-          { title: <Link to={back}>Расписание пересдач</Link> },
+          { title: <Link to={home}>Мои пересдачи</Link> },
+          ...(!from ? [{ title: <Link to={back}>Расписание пересдач</Link> }] : []),
+          {
+            title: (
+              <Link
+                to={`/admin/retakes/schedule?discipline=${entry.discipline_id}&date=${entry.date}`}
+                state={{ disciplineName: entry.discipline_name }}
+              >
+                {entry.discipline_name}
+              </Link>
+            ),
+          },
           { title },
         ]}
       />
       <div className="subject-page admin-retake">
         <div className="subject-heading">
-          <Link className="page-back" to={back} aria-label="К расписанию пересдач">
+          <Link
+            className="page-back"
+            to={back}
+            aria-label={from ? "Вернуться к моим пересдачам" : "К расписанию пересдач"}
+          >
             <ArrowLeft size={20} />
           </Link>
           <h1>{title}</h1>
@@ -182,17 +198,6 @@ function SessionDetail({
         {detail === null && <Alert type="warning" title="Не удалось загрузить данные дисциплины" />}
         <div className="teacher-content session-content">
           <section className="teacher-dates">
-            {entry.can_edit && entry.edit_deadline && (
-              <p>
-                Изменение и отмена до{" "}
-                {new Date(entry.edit_deadline).toLocaleString("ru", {
-                  timeZone: "Europe/Moscow",
-                  dateStyle: "short",
-                  timeStyle: "short",
-                })}{" "}
-                мск
-              </p>
-            )}
             {entry.can_replace_teacher && <ReplaceTeacher entry={entry} update={update} />}
             <RetakeSession
               key={entry.id}
@@ -203,7 +208,19 @@ function SessionDetail({
                 if (updated?.status === "scheduled") return update(updated);
               }}
               back={back}
-            />
+            >
+              {entry.can_edit && entry.edit_deadline && (
+                <p>
+                  Изменение и отмена до{" "}
+                  {new Date(entry.edit_deadline).toLocaleString("ru", {
+                    timeZone: "Europe/Moscow",
+                    dateStyle: "short",
+                    timeStyle: "short",
+                  })}{" "}
+                  мск
+                </p>
+              )}
+            </RetakeSession>
           </section>
           <StudentList
             roster={roster}

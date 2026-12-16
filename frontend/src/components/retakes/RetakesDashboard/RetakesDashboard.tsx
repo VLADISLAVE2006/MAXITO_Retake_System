@@ -232,7 +232,11 @@ export function RetakesDashboard({
                         {typeLabel}
                       </Tag>
                     </div>
-                    {!session && <span>Пересдач назначено: {count}</span>}
+                    {!session && (
+                      <span>
+                        {admin ? "Пересдач назначено" : "Дат назначено"}: {count}
+                      </span>
+                    )}
                   </div>
                   <h2>
                     <Link

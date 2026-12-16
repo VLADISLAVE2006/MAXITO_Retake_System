@@ -90,9 +90,10 @@ export function AdminRetakesPage() {
   if (!data) return <Spin />;
   const { dashboard, entries } = data;
 
-  const sessions = params.get("tab") === "sessions";
-  const sessionPath = (item: { date: string; discipline_id: number }) =>
-    `/admin/retakes/schedule?date=${item.date}&discipline=${item.discipline_id}${sessions ? "&tab=sessions" : ""}`;
+  const tab = params.get("tab");
+  const sessions = tab === "sessions";
+  const from = sessions || tab === "archive" ? tab : "disciplines";
+  const sessionPath = (item: { id: number }) => `/admin/retakes/schedule/${item.id}?from=${from}`;
   return (
     <RetakesDashboard
       role="admin"

@@ -1,4 +1,8 @@
 .admin-retake {
+  .teacher-dates {
+    row-gap: 12px;
+  }
+
   .debtors [role="status"] {
     color: var(--text-main);
     padding: 16px;

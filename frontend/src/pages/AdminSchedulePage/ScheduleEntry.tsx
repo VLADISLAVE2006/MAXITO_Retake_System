@@ -37,7 +37,7 @@ export function ScheduleEntry({
           {e.discipline_name}
         </Link>
       </h2>
-      {groups.length > 1 && (
+      {groups.length > 0 && (
         <p title={groups.join(", ")}>
           {groups.slice(0, 2).join(", ")}
           {extra > 0 &&
@@ -55,10 +55,7 @@ export function ScheduleEntry({
         </p>
       )}
       <footer className="card-row">
-        <span>
-          {e.aud_number}
-          {groups.length === 1 && " · " + groups[0]}
-        </span>
+        <span>{e.aud_number}</span>
         <span title={e.teacher_name}>{shortName(e.teacher_name)}</span>
       </footer>
     </article>

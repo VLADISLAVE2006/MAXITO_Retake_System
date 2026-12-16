@@ -59,12 +59,14 @@ function SessionInfo({ slot, all }: { slot: Selected; all: Session[] }) {
 }
 
 export function RetakeSession({
+  children,
   selected,
   disciplineRetakes,
   refresh,
   back,
   role,
 }: {
+  children?: React.ReactNode;
   selected: Selected;
   disciplineRetakes: Session[];
   refresh: (updated: AdminRetakeResult) => Promise<void> | void;
@@ -97,6 +99,7 @@ export function RetakeSession({
           )}
         </div>
       )}
+      {children}
       <SessionInfo slot={selected} all={disciplineRetakes} />
 
       <Modal
