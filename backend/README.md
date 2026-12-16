@@ -16,7 +16,7 @@ docker compose logs backend
 Проверка: http://localhost:8000/docs, `/health`, `/ready`, `/api/v1/time-slots` (7 строк). `/ready` проверяет соединение, не версию схемы.
 
 ```sh
-docker compose exec backend python -m scripts.seed_demo
+docker compose exec backend python -m scripts.seed_sample
 docker compose exec backend python -m pytest -q
 docker compose exec backend alembic current
 docker compose exec backend alembic check

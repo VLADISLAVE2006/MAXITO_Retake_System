@@ -1,4 +1,4 @@
-from datetime import date, time
+from datetime import date, datetime, time, timedelta
 
 import pytest
 from sqlalchemy import create_engine, func, select
@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.database import Base
 from app.core.security import verify_password
 from app.models import (DayRetake, Discipline, Registration, Role, ScheduleLesson,
-                        SchedulePeriod, StudentDebt, TimeSlot, User)
+                        SchedulePeriod, Student, StudentDebt, Teacher, TimeSlot, User)
 
 
 def test_sample_seed_is_repeatable_and_keeps_existing_data():
@@ -23,6 +23,7 @@ def test_sample_seed_is_repeatable_and_keeps_existing_data():
         db.commit()
         assert seed_sample(db, date(2026, 12, 16)) is True
         db.commit()
+        assert set(db.scalars(select(Discipline.sdo_url))) == {'https://online-edu.mirea.ru/'}
         before = {model: db.scalar(select(func.count()).select_from(model)) for model in
                   (User, Discipline, StudentDebt, ScheduleLesson, DayRetake, Registration)}
         assert seed_sample(db, date(2026, 12, 16)) is False
@@ -69,9 +70,51 @@ def test_archived_samples_are_past_and_do_not_replace_active_registrations():
         archived = db.scalars(select(Registration).where(Registration.status == 'archived')).all()
         assert len(archived) >= 3
         assert all(db.get(DayRetake, item.day_retake_id).date < today for item in archived)
-        assert db.scalar(select(func.count()).select_from(Registration).where(Registration.status == 'active')) == 2
+        assert db.scalar(select(func.count()).select_from(Registration).join(StudentDebt)
+                         .join(Discipline).where(Registration.status == 'active',
+                         Discipline.name == 'Алгоритмы и структуры данных')) == 2
         before = db.scalar(select(func.count()).select_from(DayRetake))
         seed_sample(db, today)
         db.commit()
         assert db.scalar(select(func.count()).select_from(DayRetake)) == before
+    engine.dispose()
+
+
+def test_sample_recommendations(monkeypatch):
+    from app.api.v1 import student
+    from app.api.v1.recommendations import recommendations
+    from app.api.v1.teacher_recommendations import calculate_recommendations
+    from scripts.seed_sample import seed_sample
+
+    today = date(2026, 12, 16)
+    monkeypatch.setattr(student, 'moscow_now', lambda: datetime.combine(today, time(10)))
+    engine = create_engine('sqlite://')
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        db.add_all([Role(code=code, name=code) for code in ('student', 'teacher', 'admin')])
+        db.add_all([TimeSlot(para_number=i, start_time=time(i + 8), end_time=time(i + 8, 30))
+                    for i in range(1, 8)])
+        seed_sample(db, today)
+        db.commit()
+        assert db.scalar(select(func.count()).select_from(Student)) == 16
+        assert db.scalar(select(func.count()).select_from(Teacher)) == 5
+        anna = db.scalar(select(Student).join(User).where(User.email == 'anna.sokolova@example.invalid'))
+        ids = db.scalars(select(StudentDebt.id).where(StudentDebt.student_id == anna.id)).all()
+        fixed = recommendations(ids, False, anna, db)['items']
+        flexible = recommendations(ids, True, anna, db)['items']
+        assert len(fixed) == len(flexible) == len(ids) == 5
+        assert {item['action'] for item in fixed} == {'keep', 'create'}
+        assert 'transfer' in {item['action'] for item in flexible}
+        assert any(item['has_gap'] for item in flexible)
+        maxim = db.scalar(select(Student).join(User).where(User.email == 'maxim.orlov@example.invalid'))
+        eligible = db.scalars(select(StudentDebt.id).where(StudentDebt.student_id == maxim.id,
+                                                           StudentDebt.current_points >= 10)).all()
+        plan = recommendations(eligible, False, maxim, db)
+        assert len(plan['items']) == 2
+        assert len(plan['unassigned_debt_ids']) == 1
+        subject = db.scalar(select(Discipline.id).where(Discipline.name == 'Базы данных для индустриальных задач'))
+        day = today + timedelta(days=8)
+        busy = calculate_recommendations(db, subject, day, 3)
+        assert all(busy['conflict_reasons'].values())
+        assert 0 < busy['available_debtors'] < calculate_recommendations(db, subject, day, 7)['available_debtors']
     engine.dispose()

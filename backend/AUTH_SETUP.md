@@ -5,8 +5,8 @@
 
 В backend/.env добавить JWT_SECRET со случайным значением (не менее 32 символов). Сгенерировать: `python -c "import secrets; print(secrets.token_hex(32))"`. В .env.example добавить `JWT_SECRET=` (пустой шаблон, необходимо заполнить). Не коммитить .env.
 
-Из backend: `docker compose up --build -d`, `docker compose logs backend`, `docker compose exec backend alembic current`, `docker compose exec backend alembic check`, `docker compose exec backend python -m scripts.seed_demo`, `docker compose exec backend python -m pytest`.
+Из backend: `docker compose up --build -d`, `docker compose logs backend`, `docker compose exec backend alembic current`, `docker compose exec backend alembic check`, `docker compose exec backend python -m scripts.seed_sample`, `docker compose exec backend python -m pytest`.
 
-Миграция 0003 добавляет nullable password_hash: существующие аккаунты без хеша не могут войти. Seed заполняет отсутствующие хеши двух демонстрационных аккаунтов без удаления данных. Логины student@example.invalid и teacher@example.invalid, пароль DemoRetakes2026! (только локальная демонстрация).
+Миграция 0003 добавляет nullable password_hash: существующие аккаунты без хеша не могут войти. Логины и пароль для локальной проверки указаны в [описании тестовых данных](SAMPLE_DATA.md).
 
 POST /api/v1/auth/login: JSON email, password; ответ access_token, token_type. GET /api/v1/auth/me: Bearer token, ответ id, full_name, email, role. Swagger Authorize: вставить сам токен. 401 — неверные credentials, 403 — недостаточная роль. require_student/require_teacher предназначены для будущих маршрутов; проверка владения объектами реализуется отдельно. JWT 24 часа, без серверного отзыва, без регистрации. Для production нужны HTTPS, ограничение попыток входа и безопасное provisioning аккаунтов.
