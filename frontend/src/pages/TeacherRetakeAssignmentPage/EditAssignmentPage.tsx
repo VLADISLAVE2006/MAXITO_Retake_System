@@ -1,3 +1,4 @@
+import { shortName } from "@/utils/shortName";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { Input } from "antd";
 
@@ -31,7 +32,7 @@ export function EditAssignmentPage({
         admin ? (
           <label>
             Преподаватель
-            <Input value={entry.teacher_name} disabled />
+            <Input value={shortName(entry.teacher_name)} title={entry.teacher_name} disabled />
           </label>
         ) : undefined
       }

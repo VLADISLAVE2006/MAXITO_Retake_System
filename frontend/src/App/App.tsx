@@ -1,3 +1,4 @@
+import { shortName } from "@/utils/shortName";
 import { lazy, Suspense, useEffect } from "react";
 import { useSession } from "@/api/sessionContext";
 import { SessionProvider } from "@/api/session";
@@ -86,7 +87,7 @@ function AppRoutes() {
     <>
       <PortalHeader
         retakesPath={user.role === "student" ? "/retakes" : "/" + user.role + "/retakes"}
-        student={user.full_name}
+        student={shortName(user.full_name)}
       />
       <main className="page shell">
         <Suspense fallback={<Spin size="large" />}>

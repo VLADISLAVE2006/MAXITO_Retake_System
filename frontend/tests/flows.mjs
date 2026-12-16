@@ -59,7 +59,8 @@ async function open(t, role, path, handlers, timeSlots = [slot]) {
     if (request.isNavigationRequest()) return route.fulfill({ path: "dist/index.html" });
     if (url.pathname.startsWith("/assets/")) return route.fulfill({ path: "dist" + url.pathname });
     const endpoint = url.pathname.replace(/^\/api\/v1\//, "");
-    if (endpoint === "auth/me") return route.fulfill({ json: { role, full_name: "Тест" } });
+    if (endpoint === "auth/me")
+      return route.fulfill({ json: { role, full_name: "Тест Анна Сергеевна" } });
     if (endpoint === "time-slots") return route.fulfill({ json: timeSlots });
     const name = request.method() + " " + endpoint.slice(role.length + 1);
     if (!endpoint.startsWith(role + "/") || !Object.hasOwn(handlers, name)) {
@@ -297,7 +298,7 @@ test("student opens profile, checks notifications and logs out", async (t) => {
     ],
   });
   await p.setViewportSize({ width: 1096, height: 800 });
-  await p.getByRole("banner").getByRole("link", { name: "Тест" }).waitFor();
+  await p.getByRole("banner").getByRole("link", { name: "Тест А. С.", exact: true }).waitFor();
   await p.setViewportSize({ width: 1095, height: 800 });
   const bar = p.getByRole("navigation", { name: "Разделы портала" });
   await p.getByRole("banner").waitFor({ state: "hidden" });
@@ -546,8 +547,10 @@ test("admin can replace a teacher independently of edit permission", async (t) =
     },
   });
   await p.getByText("Семестры 2, 4").waitFor();
+  assert.match(await p.locator(".page-back").getAttribute("href"), /^\/admin\/retakes\/schedule\?/);
   assert.equal(await p.getByText("Изменить пересдачу").count(), 0);
   await p.getByText("Заменить преподавателя").click();
+  await p.getByText("Сейчас назначен Иванов И.", { exact: true }).waitFor();
   await p.getByRole("combobox", { name: "Новый преподаватель" }).click();
   await p.getByText("Петров Павел", { exact: true }).click();
   await p.getByRole("button", { name: "Заменить", exact: true }).click();

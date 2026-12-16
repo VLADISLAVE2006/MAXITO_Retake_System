@@ -111,11 +111,7 @@ function SessionDetail({
   const { detail, participants } = useAdminSessionDetails(entry);
   const roster = (entry.registered_count ? (participants ?? []) : [])
     .filter((p) => p.status !== "cancelled")
-    .map((p) => ({
-      ...participantRow(p),
-      name: shortName(p.full_name),
-      fullName: p.full_name,
-    }));
+    .map(participantRow);
   const from = new URLSearchParams(search).get("from");
   const home = "/admin/retakes" + (from === "sessions" || from === "archive" ? "?tab=" + from : "");
   const back = from ? home : "/admin/retakes/schedule" + search;
@@ -299,7 +295,7 @@ function ReplaceTeacher({
         confirmLoading={saving}
         okButtonProps={{ disabled: !teacher }}
       >
-        <p>Сейчас назначен {entry.teacher_name}</p>
+        <p>Сейчас назначен {shortName(entry.teacher_name)}</p>
         <Select
           aria-label="Новый преподаватель"
           style={{ width: "100%" }}

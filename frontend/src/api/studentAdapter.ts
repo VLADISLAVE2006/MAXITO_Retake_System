@@ -1,3 +1,4 @@
+import { shortName } from "@/utils/shortName";
 import type {
   RecommendationItem,
   DebtRead,
@@ -20,7 +21,7 @@ export function retakeReadToSlot(retake: RetakeRead, debtId: number): Slot {
 
     period: retake.time_slot.para_number,
     room: retake.aud_number,
-    teacher: retake.teacher_name,
+    teacher: shortName(retake.teacher_name),
     capacity: retake.projected_count,
     occupied: retake.registered_count,
   };
@@ -40,7 +41,7 @@ export function debtToRetake(debt: DebtRead, registration?: RegistrationRead): R
     type: assessmentLabels[debt.assessment_type],
     subject: debt.discipline_name,
     status,
-    teacher: registration?.retake.teacher_name ?? "",
+    teacher: registration ? shortName(registration.retake.teacher_name) : "",
     details: {
       courseUrl: debt.sdo_url ?? undefined,
       semester: debt.semester,
@@ -70,7 +71,7 @@ export function registrationToArchiveRetake(
     type: debt ? assessmentLabels[debt.assessment_type] : "—",
     subject: retake.discipline_name,
     status: "closed",
-    teacher: retake.teacher_name,
+    teacher: shortName(retake.teacher_name),
     slot: {
       date: `${retake.date}T${retake.time_slot.start_time.slice(0, 5)}`,
       label: `${formatShortIsoDate(retake.date)}  ${formatTimeSlot(retake.time_slot)}`,

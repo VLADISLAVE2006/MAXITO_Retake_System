@@ -1,3 +1,4 @@
+import { shortName } from "@/utils/shortName";
 import { useState } from "react";
 import { ConfigProvider, Input, Select, Spin } from "antd";
 import type { DisciplineStatistics } from "@/api";
@@ -14,7 +15,6 @@ const statuses = {
 export interface StudentRow {
   key: string;
   name: string;
-  fullName?: string;
   group: string;
   state: keyof typeof statuses;
   points?: number;
@@ -44,7 +44,7 @@ export function StudentList({
     (s) =>
       (group === "Все группы" || s.group === group) &&
       (status === "all" || s.state === status) &&
-      (s.name + " " + (s.fullName ?? "")).toLowerCase().includes(search.trim().toLowerCase()),
+      (s.name + " " + shortName(s.name)).toLowerCase().includes(search.trim().toLowerCase()),
   );
 
   return (
@@ -106,7 +106,7 @@ export function StudentList({
             {visible.map((s) => (
               <li key={s.key}>
                 <div>
-                  <strong title={s.fullName}>{s.name}</strong>
+                  <strong>{s.name}</strong>
                   {s.group}
                 </div>
                 {!selected && (

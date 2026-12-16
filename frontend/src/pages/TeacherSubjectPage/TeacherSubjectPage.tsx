@@ -1,3 +1,4 @@
+import { shortName } from "@/utils/shortName";
 import "@/components/retakes/RetakeCard/RetakeCard.scss";
 import { Link, useNavigate, useParams } from "react-router";
 import { Users } from "lucide-react";
@@ -37,7 +38,9 @@ function DateCard({
       </div>
       <div className="schedule-card-line">
         <span>{slot.aud_number}</span>
-        <span className="card-row">{slot.teacher_name}</span>
+        <span className="card-row" title={slot.teacher_name}>
+          {shortName(slot.teacher_name)}
+        </span>
       </div>
     </section>
   );
