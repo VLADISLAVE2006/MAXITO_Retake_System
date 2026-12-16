@@ -15,6 +15,10 @@ export interface AssignmentOptions {
   onSubmit: (data: RetakeCreate) => Promise<void>;
 }
 
+function skipSunday(date: string) {
+  return new Date(date).getUTCDay() === 0 ? addDaysIso(date, 1) : date;
+}
+
 export function useRetakeAssignment({
   disciplineId,
   teacherId,
@@ -26,14 +30,14 @@ export function useRetakeAssignment({
 }: AssignmentOptions) {
   const { user, timeSlots } = useSession();
   const todayIso = moscowToday();
-  const tomorrow = addDaysIso(todayIso, 1);
+  const firstDate = skipSunday(addDaysIso(todayIso, 1));
   const [audNumber, setAudNumber] = useState(editing?.aud_number ?? "");
   const [projectedCount, setProjectedCount] = useState(editing?.projected_count ?? 30);
-  const [date, setDate] = useState(
-    () =>
-      editing?.date ??
-      (initialDate ? (initialDate < tomorrow ? tomorrow : initialDate) : addDaysIso(todayIso, 2)),
-  );
+  const [date, setDate] = useState(() => {
+    if (editing) return editing.date;
+    const preferred = initialDate || addDaysIso(todayIso, 2);
+    return preferred < firstDate ? firstDate : skipSunday(preferred);
+  });
   const [timeSlotId, setTimeSlotId] = useState<number>(
     () => editing?.time_slot.id ?? timeSlots[0]?.id ?? 1,
   );
@@ -41,6 +45,8 @@ export function useRetakeAssignment({
   const [error, setError] = useState<string | null>(null);
 
   const week = weekDates(date);
+  const canSelectDate = (day: string) => day >= firstDate && day !== week[6];
+  const dateAllowed = canSelectDate(date);
   const calendar = useCalendar(
     teacherId === undefined ? undefined : admin ? teacherId : "teacher",
     week[0],
@@ -73,7 +79,7 @@ export function useRetakeAssignment({
   }>();
   const results = availability?.key === availabilityKey ? availability.results : {};
   const showAvailability =
-    !!teacherId && !calendar.loading && !calendar.failed && !!disciplineId && date >= tomorrow;
+    !!teacherId && !calendar.loading && !calendar.failed && !!disciplineId && dateAllowed;
   useEffect(() => {
     if (!showAvailability || !disciplineId) return;
     const controller = new AbortController();
@@ -116,7 +122,7 @@ export function useRetakeAssignment({
     audNumber.trim() &&
     !lateSlots.has(selectedSlot.id) &&
     !occupiedSlotIds.has(selectedSlot.id) &&
-    date >= tomorrow &&
+    dateAllowed &&
     !submitting
   );
   async function handleSubmit() {
@@ -156,7 +162,7 @@ export function useRetakeAssignment({
     date,
     setDate: (next: string) => {
       setError(null);
-      setDate(next);
+      setDate(next < firstDate ? firstDate : skipSunday(next));
     },
     setTimeSlotId: (id: number) => {
       setError(null);
@@ -164,7 +170,8 @@ export function useRetakeAssignment({
     },
     submitting,
     error,
-    tomorrow,
+    firstDate,
+    canSelectDate,
     selectedSlot,
     lateSlots,
     availability: showAvailability ? results : undefined,

@@ -156,31 +156,34 @@ test("expired session returns to login without demo credentials", async (t) => {
   await p.getByText("Вход в сервис пересдач").waitFor();
   assert.equal(await p.locator(".login-demo").count(), 0);
 });
-test("teacher can select Sunday without advancing the week", async (t) => {
+test("teacher can select Saturday but Sundays stay disabled across weeks", async (t) => {
   const p = await open(t, "teacher", "/teacher/retakes/new", {
+    "GET notifications": [],
     "GET disciplines": [discipline],
     "GET profile": { id: 2 },
     "GET calendar": { events: [] },
     "GET retakes": [],
     "GET schedule-period": { start_date: "2026-12-15", end_date: "2026-12-15" },
     "GET availability": (_, url) =>
-      url.searchParams.get("date") === "2026-12-20"
+      url.searchParams.get("date") === "2026-12-19"
         ? { status: 503, json: {} }
         : { json: [{ time_slot_id: 7, availability_percentage: 80 }] },
   });
   await p.locator(".availability").getByText("80%").waitFor();
   assert.equal(await p.locator(".assignment form details").count(), 0);
   const days = p.locator(".week-days button");
-  await days.last().click();
+  assert.ok(await days.last().isDisabled());
+  await days.nth(5).click();
   await p.locator(".availability").getByText("Нет данных").waitFor();
   assert.equal(await p.getByLabel("Аудитория").inputValue(), "");
   assert.equal(await p.getByRole("spinbutton").inputValue(), "30");
   await p.getByLabel("Аудитория").fill("101");
   assert.ok(await p.locator(".assignment button[type=submit]").isEnabled());
   assert.equal(await days.first().textContent(), "пн14");
-  assert.equal(await days.last().getAttribute("aria-pressed"), "true");
+  assert.equal(await days.nth(5).getAttribute("aria-pressed"), "true");
   await p.getByLabel("Следующая неделя").click();
   assert.equal(await days.last().textContent(), "вс27");
+  assert.ok(await days.last().isDisabled());
 });
 test("admin opens a single session and sees the saved room from PATCH", async (t) => {
   let savedRoom = retake.aud_number;
@@ -366,6 +369,7 @@ test("admin assigns a retake from the schedule using the teacher calendar", asyn
   let payload;
   const requests = [];
   const p = await open(t, "admin", "/admin/retakes/schedule?discipline=1&date=2026-12-17", {
+    "GET notifications": [],
     "GET disciplines": { disciplines: [discipline] },
     "GET disciplines/1/teachers": [{ id: 2, full_name: retake.teacher_name }],
     "GET retakes": [],
@@ -388,7 +392,7 @@ test("admin assigns a retake from the schedule using the teacher calendar", asyn
             },
             {
               ...retake,
-              date: "2026-12-20",
+              date: "2026-12-19",
               event_type: "lesson",
               lesson_type: "practice",
               blocks_retake: false,
@@ -420,21 +424,22 @@ test("admin assigns a retake from the schedule using the teacher calendar", asyn
   const days = p.locator(".week-days button");
   assert.equal(await days.nth(3).locator("i").count(), 2);
   assert.equal(await days.nth(4).locator("i").count(), 0);
-  assert.equal(await days.last().getByTitle("Есть пары").count(), 1);
+  assert.ok(await days.last().isDisabled());
+  assert.equal(await days.nth(5).getByTitle("Есть пары").count(), 1);
   const submit = p.getByRole("button", { name: "Назначить пересдачу" });
   assert.ok(await submit.isDisabled());
-  await p.locator(".week-days button").last().click();
+  await days.nth(5).click();
   await p.locator(".lesson-header").getByText("ПР", { exact: true }).waitFor();
   await p.locator(".availability").getByText("67%").waitFor();
-  assert.equal(requests.filter((q) => q === "?discipline_id=1&date=2026-12-20").length, 1);
+  assert.equal(requests.filter((q) => q === "?discipline_id=1&date=2026-12-19").length, 1);
   await p.getByLabel("Аудитория").fill("Б-203");
   await submit.click();
   await p.getByRole("heading", { name: "Расписание пересдач" }).waitFor();
-  assert.equal(new URL(p.url()).searchParams.get("date"), "2026-12-20");
+  assert.equal(new URL(p.url()).searchParams.get("date"), "2026-12-19");
   assert.deepEqual(payload, {
     discipline_id: 1,
     responsible_teacher_id: 2,
-    date: "2026-12-20",
+    date: "2026-12-19",
     time_slot_id: 7,
     aud_number: "Б-203",
     projected_count: 30,

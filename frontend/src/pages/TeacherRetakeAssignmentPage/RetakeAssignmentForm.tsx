@@ -45,7 +45,8 @@ export function RetakeAssignmentForm(props: Props) {
     setTimeSlotId,
     submitting,
     error,
-    tomorrow,
+    firstDate,
+    canSelectDate,
     selectedSlot,
     availability,
     lateSlots,
@@ -168,11 +169,9 @@ export function RetakeAssignmentForm(props: Props) {
               <Button
                 type="text"
                 aria-label="Предыдущая неделя"
-                disabled={week[0] <= tomorrow}
+                disabled={week[0] <= firstDate}
                 icon={<ChevronLeft size={18} />}
-                onClick={() =>
-                  setDate(addDaysIso(date, -7) < tomorrow ? tomorrow : addDaysIso(date, -7))
-                }
+                onClick={() => setDate(addDaysIso(date, -7))}
               />
               {month[0].toUpperCase() + month.slice(1)} {year}
               <Button
@@ -197,7 +196,7 @@ export function RetakeAssignmentForm(props: Props) {
                         .filter(Boolean)
                         .join(", ") || undefined
                     }
-                    disabled={d < tomorrow}
+                    disabled={!canSelectDate(d)}
                     aria-pressed={date === d}
                     onClick={() => setDate(d)}
                   >
