@@ -27,35 +27,46 @@ def read_calendar(db, date_from, date_to, *, pupil=None, teacher_id=None):
     lessons = lessons.where(ScheduleLesson.group_id == pupil.group_id) if pupil else lessons.where(ScheduleLesson.teacher_id == teacher_id)
     events = []
     conflicts = {}
-    for lesson, discipline, slot, name, group in db.execute(lessons):
+    lectures = {}
+    for lesson, discipline, slot, name, group in db.execute(lessons.order_by(ScheduleLesson.id)):
         conflicts[lesson.date, slot.id] = lesson.lesson_type
-        events.append(CalendarEvent(id=lesson.id, event_type='lesson', lesson_type=lesson.lesson_type,
+        group_info = AdminGroup(id=group.id, name=group.name)
+        shared = pupil is None and lesson.lesson_type == LessonType.lecture
+        key = (lesson.date, slot.id, discipline.id, lesson.aud_number)
+        if shared and key in lectures:
+            lectures[key].groups.append(group_info)
+            continue
+        event = CalendarEvent(id=lesson.id, event_type='lesson', lesson_type=lesson.lesson_type,
             discipline_id=discipline.id, discipline_name=discipline.name, date=lesson.date, time_slot=slot,
             teacher_id=lesson.teacher_id, teacher_name=name, aud_number=lesson.aud_number,
-            groups=[AdminGroup(id=group.id, name=group.name)], status=RetakeStatus.scheduled,
-            blocks_retake=pupil is None and lesson.lesson_type == LessonType.lecture))
+            groups=[group_info], status=RetakeStatus.scheduled,
+            blocks_retake=shared)
+        events.append(event)
+        if shared:
+            lectures[key] = event
     stmt = admin.calendar_query().where(DayRetake.date.between(date_from, date_to), DayRetake.status == RetakeStatus.scheduled)
-    regs = {}
     if pupil:
-        for reg in db.scalars(select(Registration).join(StudentDebt, StudentDebt.id == Registration.student_debt_id)
-            .join(DayRetake, DayRetake.id == Registration.day_retake_id)
-            .where(StudentDebt.student_id == pupil.id, DayRetake.date.between(date_from, date_to),
-                   Registration.status.in_([RegistrationStatus.active, RegistrationStatus.archived]))):
-            regs.setdefault(reg.day_retake_id, []).append(reg)
-        stmt = stmt.where(DayRetake.id.in_(regs))
+        stmt = (stmt.add_columns(Registration)
+                .join(Registration, Registration.day_retake_id == DayRetake.id)
+                .join(StudentDebt, StudentDebt.id == Registration.student_debt_id)
+                .where(StudentDebt.student_id == pupil.id,
+                       Registration.status.in_([RegistrationStatus.active, RegistrationStatus.archived])))
     else:
         stmt = stmt.where(DayRetake.responsible_teacher_id == teacher_id)
+    rows = db.execute(stmt).all()
+    groups = admin.discipline_groups(db, {row[0].discipline_id for row in rows})
     now = student.moscow_now()
-    for item in admin.calendar_items(db, db.execute(stmt).all()):
-        for reg in regs.get(item.id, [None]):
-            status = registrations.effective_status(db, reg, db.get(DayRetake, item.id), now) if reg else None
-            events.append(CalendarEvent(id=item.id, event_type='retake', assessment_type=item.assessment_type,
-                discipline_id=item.discipline_id, discipline_name=item.discipline_name, date=item.date,
-                time_slot=item.time_slot, teacher_id=item.responsible_teacher_id, teacher_name=item.teacher_name,
-                aud_number=item.aud_number, groups=item.groups, status=item.status, blocks_retake=True,
-                registered_count=item.registered_count, projected_count=item.projected_count,
-                student_debt_id=reg.student_debt_id if reg else None, registration_id=reg.id if reg else None,
-                registration_status=status, lesson_conflict=conflicts.get((item.date, item.time_slot.id)) if pupil else None))
+    for row in rows:
+        retake, discipline, name, slot, count = row[:5]
+        reg = row[5] if pupil else None
+        status = registrations.effective_status(db, reg, retake, now, slot=slot) if reg else None
+        events.append(CalendarEvent(id=retake.id, event_type='retake', assessment_type=discipline.assessment_type,
+            discipline_id=discipline.id, discipline_name=discipline.name, date=retake.date,
+            time_slot=slot, teacher_id=retake.responsible_teacher_id, teacher_name=name,
+            aud_number=retake.aud_number, groups=groups.get(discipline.id, []), status=retake.status,
+            blocks_retake=True, registered_count=count, projected_count=retake.projected_count,
+            student_debt_id=reg.student_debt_id if reg else None, registration_id=reg.id if reg else None,
+            registration_status=status, lesson_conflict=conflicts.get((retake.date, slot.id)) if pupil else None))
     events.sort(key=lambda e: (e.date, e.time_slot.para_number, e.event_type, e.id, e.registration_id or 0))
     return CalendarRead(date_from=date_from, date_to=date_to, events=events)
 

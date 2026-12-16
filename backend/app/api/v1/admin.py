@@ -61,8 +61,7 @@ def calendar_query():
             .outerjoin(counts, counts.c.day_retake_id == DayRetake.id))
 
 
-def calendar_items(db, rows):
-    discipline_ids = {row[0].discipline_id for row in rows}
+def discipline_groups(db, discipline_ids):
     groups = {}
     if discipline_ids:
         group_rows = db.execute(
@@ -74,6 +73,11 @@ def calendar_items(db, rows):
         )
         for discipline_id, group_id, name in group_rows:
             groups.setdefault(discipline_id, []).append(AdminGroup(id=group_id, name=name))
+    return groups
+
+
+def calendar_items(db, rows):
+    groups = discipline_groups(db, {row[0].discipline_id for row in rows})
     now = now_moscow()
     def permissions(r, discipline, name, slot, count):
         item = teacher_api.read_retake((r, discipline.name, name, slot, count), None, now)
@@ -113,8 +117,12 @@ def calendar(discipline_id: int | None = Query(default=None, gt=0),
 
 @router.get('/retakes/export.xlsx')
 def export_retakes(db: Session = Depends(get_db)):
-    rows = db.execute(calendar_query().where(DayRetake.status == RetakeStatus.scheduled)
+    rows = db.execute(select(DayRetake, Discipline, TimeSlot)
+                      .join(Discipline, Discipline.id == DayRetake.discipline_id)
+                      .join(TimeSlot, TimeSlot.id == DayRetake.time_slot_id)
+                      .where(DayRetake.status == RetakeStatus.scheduled, upcoming(now_moscow()))
                       .order_by(Discipline.name, Discipline.id, DayRetake.date, TimeSlot.start_time, DayRetake.id)).all()
+    groups = discipline_groups(db, {discipline.id for _, discipline, _ in rows})
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = 'ИП'
@@ -123,12 +131,10 @@ def export_retakes(db: Session = Depends(get_db)):
     for cell in sheet[1]:
         cell.font = Font(bold=True)
     labels = {'exam': 'Экзамен', 'credit': 'Зачет', 'coursework': 'Курсовая работа'}
-    for item in calendar_items(db, rows):
-        if item.elapsed:
-            continue
-        values = ['ИРИП', 'Кафедра индустриального программирования', item.discipline_name,
-                  ', '.join(group.name for group in item.groups), labels[item.assessment_type],
-                  item.date, item.time_slot.start_time, item.time_slot.end_time, item.aud_number]
+    for retake, discipline, slot in rows:
+        values = ['ИРИП', 'Кафедра индустриального программирования', discipline.name,
+                  ', '.join(group.name for group in groups.get(discipline.id, [])), labels[discipline.assessment_type],
+                  retake.date, slot.start_time, slot.end_time, retake.aud_number]
         sheet.append(values)
         for cell, value in zip(sheet[sheet.max_row], values):
             if isinstance(value, str):

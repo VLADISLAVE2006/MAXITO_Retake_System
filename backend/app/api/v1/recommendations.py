@@ -72,6 +72,7 @@ def recommendations(debt_ids: list[int] = Query(..., min_length=1, max_length=50
         if not any(o.retake==active[d] for o in options[d]):
             options[d].append(option(d,by_id[active[d]]))
     options = {debt_id: [o for o in choices if compatible(o, history)] for debt_id, choices in options.items()}
+    db.close()
     result,key,timed_out = optimize(options,fixed,mandatory,base,active)
     if result is None:
         raise HTTPException(409,'No compatible schedule preserving existing registrations')
@@ -153,6 +154,9 @@ def apply_recommendations(data: ApplyRecommendations, student: Student = Depends
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(409, 'Registration conflict') from exc
-    output = [registration_api.read(db, student, reg, now) for reg in result]
+    rows = db.execute(api.retake_query(student.group_id).where(
+        DayRetake.id.in_({reg.day_retake_id for reg in result})))
+    by_id = {row[0].id: row for row in rows}
+    output = [registration_api.read(db, student, reg, now, by_id[reg.day_retake_id]) for reg in result]
     registration_api.commit(db)
     return {'registrations': output}

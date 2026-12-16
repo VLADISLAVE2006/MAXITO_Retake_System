@@ -19,9 +19,9 @@ docker compose up --build -d
 docker compose logs backend
 ```
 
-Миграции применяются при старте backend. Используйте новую пустую БД: старые ревизии Влада не совместимы с новой историей. Не удаляйте чужие тома. При конфликте порта 5432 остановите старый локальный сервер либо измените опубликованный порт и локальный DATABASE_URL.
+Миграции применяются при старте backend. Используйте новую пустую БД: старые ревизии Влада не совместимы с новой историей. Не удаляйте чужие тома. По умолчанию PostgreSQL доступен с хоста на порту 5433. Если меняете `POSTGRES_PORT` в `backend/.env`, укажите тот же порт в локальном `DATABASE_URL`. Внутри Compose backend подключается к `db:5432`.
 
-Проверка: http://localhost:8000/docs, `/health`, `/ready`, `/api/v1/time-slots` (7 строк). `/ready` проверяет соединение, не версию схемы.
+Проверьте порт API командой `docker compose port backend 8000`. Для порта 19000 откройте http://localhost:19000/docs, `/health`, `/ready`, `/api/v1/time-slots` (7 строк). `/ready` проверяет соединение, не версию схемы.
 
 ```sh
 docker compose exec backend python -m scripts.seed_sample
@@ -29,6 +29,12 @@ docker compose exec backend python -m pytest -q
 docker compose exec backend alembic current
 docker compose exec backend alembic check
 ```
+
+## Интеграционные тесты PostgreSQL
+
+Из каталога `backend` задайте `TEST_POSTGRES_URL` в окружении процесса и запустите `python -m pytest -q tests/test_postgres.py`. Используйте отдельную тестовую базу с драйвером `postgresql+psycopg` и правом создавать схемы. Без переменной pytest пропускает эти тесты.
+
+Каждый тест применяет миграции Alembic в новой схеме, загружает демонстрационные данные и удаляет схему после выполнения. Проверки охватывают блокировки студентов, уникальность активной записи, число SQL-запросов и возврат соединения в пул.
 
 ## Локальный Python вместо контейнера Backend
 
@@ -42,7 +48,7 @@ python -m venv .venv
 ```sh
 python -m pip install -r requirements.txt
 alembic upgrade head
-python -m uvicorn app.main:app --reload
+python -m uvicorn app.main:app --reload --port 19000
 python -m pytest -q
 ```
 

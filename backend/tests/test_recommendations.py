@@ -67,3 +67,30 @@ def test_recommendations_count_earlier_retake_on_same_day(client, monkeypatch):
     assert response.status_code == 200, response.text
     assert response.json()['items'] == []
     assert response.json()['unassigned_debt_ids'] == [3]
+
+    payload = {'items': [{'student_debt_id': 3, 'day_retake_id': 3, 'expected_registration_id': None}]}
+    applied = client.post('/api/v1/student/recommendations/apply', json=payload)
+    assert applied.status_code == 409
+    assert applied.json()['detail'] == 'Retake schedule conflict'
+
+
+def test_optimizer_runs_without_a_checked_out_connection(client, monkeypatch):
+    from app.api.v1 import recommendations
+    from app.core.database import get_db
+    from app.main import app
+    from app.models import Student
+    gen = app.dependency_overrides[get_db]()
+    try:
+        db = next(gen)
+        optimize = recommendations.optimize
+
+        def check_connection(*args):
+            assert not db.in_transaction()
+            return optimize(*args)
+
+        monkeypatch.setattr(recommendations, 'optimize', check_connection)
+        result = recommendations.recommendations([1], False, db.get(Student, 1), db)
+        assert result['items'][0]['conflicting_discipline_name'] == 'Math'
+        assert not db.in_transaction()
+    finally:
+        gen.close()

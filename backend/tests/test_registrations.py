@@ -236,3 +236,24 @@ def test_registration_over_planned_capacity_is_allowed_with_warning(client):
     assert response.status_code == 201, response.text
     assert response.json()['retake']['registered_count'] == 2
     assert response.json()['retake']['load_warning'] is True
+
+
+def test_registration_history_uses_one_query(client):
+    from sqlalchemy import event
+    from app.api.v1.registrations import registrations
+    from app.core.database import get_db
+    from app.main import app
+    from app.models import Registration, Student
+    gen = app.dependency_overrides[get_db]()
+    try:
+        db = next(gen)
+        db.add(Registration(student_debt_id=1, day_retake_id=2, status='archived'))
+        db.commit()
+        student = db.get(Student, 1)
+        queries = []
+        event.listen(db.connection(), 'before_cursor_execute', lambda *args: queries.append(args[2]))
+        history = registrations(student, db)
+        assert {item.day_retake_id for item in history} == {1, 2}
+        assert len(queries) == 1
+    finally:
+        gen.close()

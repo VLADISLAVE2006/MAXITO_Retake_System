@@ -4,7 +4,7 @@ from test_admin import admin_client
 from app.core.database import get_db
 from app.core.security import create_access_token
 from app.main import app
-from app.models import DayRetake, Registration, ScheduleLesson
+from app.models import DayRetake, Registration, ScheduleLesson, StudentGroup
 
 
 def headers(user_id):
@@ -71,3 +71,24 @@ def test_student_calendar_excludes_cancelled_registrations_and_unrelated_retakes
                                 headers=headers(2))
     assert response.status_code == 200
     assert response.json()['events'] == []
+
+
+def test_teacher_calendar_merges_shared_lecture_only_in_same_room(admin_client):
+    add_lessons()
+    gen = app.dependency_overrides[get_db]()
+    try:
+        db = next(gen)
+        for group_id, room in [(2, 'А-219 В-78'), (3, 'C')]:
+            db.add(StudentGroup(id=group_id, name=f'G{group_id}'))
+            db.add(ScheduleLesson(group_id=group_id, discipline_id=1, teacher_id=1, time_slot_id=1,
+                                  date=date(2026, 12, 17), aud_number=room, lesson_type='lecture'))
+        db.commit()
+    finally:
+        gen.close()
+    params = {'date_from': '2026-12-17', 'date_to': '2026-12-17'}
+    for role, user_id in [('teacher', 3), ('admin/teachers/1', 1), ('student', 2)]:
+        events = admin_client.get(f'/api/v1/{role}/calendar', params=params, headers=headers(user_id)).json()['events']
+        lessons = [e for e in events if e['event_type'] == 'lesson']
+        assert len(lessons) == (1 if role == 'student' else 2)
+        assert lessons[0]['id'] == 1
+        assert [g['id'] for g in lessons[0]['groups']] == ([1] if role == 'student' else [1, 2])

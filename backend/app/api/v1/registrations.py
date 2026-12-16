@@ -63,10 +63,11 @@ def effective_status(db, reg, retake, now, *, slot=None):
     return RS.active
 
 
-def read(db, student, reg, now):
-    row = db.execute(api.retake_query(student.group_id).where(DayRetake.id == reg.day_retake_id)).one()
+def read(db, student, reg, now, row=None):
+    if row is None:
+        row = db.execute(api.retake_query(student.group_id).where(DayRetake.id == reg.day_retake_id)).one()
     return RegistrationRead(id=reg.id, student_debt_id=reg.student_debt_id,
-        day_retake_id=reg.day_retake_id, status=effective_status(db, reg, row[0], now),
+        day_retake_id=reg.day_retake_id, status=effective_status(db, reg, row[0], now, slot=row[3]),
         created_at=reg.created_at, updated_at=reg.updated_at, retake=api.retake_read(row, now))
 
 
@@ -105,9 +106,12 @@ def owned_registration(db, student, registration_id):
 @router.get('', response_model=list[RegistrationRead])
 def registrations(student: Student = Depends(api.student_profile), db: Session = Depends(get_db)):
     now = api.moscow_now()
-    rows = db.scalars(select(Registration).join(StudentDebt, StudentDebt.id == Registration.student_debt_id)
-                     .where(StudentDebt.student_id == student.id).order_by(Registration.created_at.desc(), Registration.id.desc())).all()
-    return [read(db, student, reg, now) for reg in rows]
+    stmt = (api.retake_query(student.group_id).add_columns(Registration)
+            .join(Registration, Registration.day_retake_id == DayRetake.id)
+            .join(StudentDebt, StudentDebt.id == Registration.student_debt_id)
+            .where(StudentDebt.student_id == student.id)
+            .order_by(Registration.created_at.desc(), Registration.id.desc()))
+    return [read(db, student, reg, now, row) for *row, reg in db.execute(stmt)]
 
 
 @router.post('', response_model=RegistrationRead, status_code=201)
