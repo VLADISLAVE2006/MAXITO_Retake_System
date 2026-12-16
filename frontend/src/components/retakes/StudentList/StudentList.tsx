@@ -5,6 +5,7 @@ import type { DisciplineStatistics } from "@/api";
 import { colors, statusFilterTheme } from "@/assets/theme";
 import { searchableFilterProps } from "@/components/retakes/RetakeStatusFilter/filterSelectProps";
 import "./StudentList.scss";
+const studentPlural = new Intl.PluralRules("ru");
 const statuses = {
   registered: { label: "Записан", color: colors.booked },
   blocked: { label: "Нет допуска", color: colors.blocked },
@@ -35,6 +36,7 @@ export function StudentList({
   unavailable?: string;
   count?: number;
 }) {
+  const form = studentPlural.select(count);
   const groups = [...new Set(roster.map((s) => s.group))].sort();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StudentRow["state"] | "all">("all");
@@ -51,17 +53,25 @@ export function StudentList({
     <section className="debtors">
       <div className="schedule-card-line">
         <h2>{selected ? "Список записанных" : "Список должников"}</h2>
-        <span>
-          {selected ? (
-            <>
-              Записалось <b>{count}</b> студентов
-            </>
-          ) : (
-            <>
-              Записано <b>{stats?.registered_debts ?? 0}</b> из {stats?.total_debts ?? 0}
-            </>
-          )}
-        </span>
+        {unavailable ? null : loading ? (
+          <span role="status" aria-label="Загрузка списка студентов">
+            <Spin size="small" />
+          </span>
+        ) : (
+          <span>
+            {selected ? (
+              <>
+                {form === "one" ? "Записался" : form === "few" ? "Записались" : "Записалось"}{" "}
+                <b>{count}</b>{" "}
+                {form === "one" ? "студент" : form === "few" ? "студента" : "студентов"}
+              </>
+            ) : (
+              <>
+                Записано <b>{stats?.registered_debts ?? 0}</b> из {stats?.total_debts ?? 0}
+              </>
+            )}
+          </span>
+        )}
       </div>
       <ConfigProvider theme={statusFilterTheme} componentDisabled={!!unavailable}>
         <Input
@@ -96,11 +106,7 @@ export function StudentList({
       </ConfigProvider>
       {unavailable ? (
         <p role="status">{unavailable}</p>
-      ) : loading ? (
-        <div style={{ display: "grid", placeItems: "center", padding: 24 }}>
-          <Spin />
-        </div>
-      ) : (
+      ) : loading ? null : (
         <>
           <ul key={search + group + status} tabIndex={0} aria-label="Студенты">
             {visible.map((s) => (

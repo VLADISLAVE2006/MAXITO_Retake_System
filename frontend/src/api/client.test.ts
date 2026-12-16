@@ -38,6 +38,13 @@ describe("api client", () => {
     vi.restoreAllMocks();
   });
 
+  it("localizes credentials, schedule conflicts and unexpected errors", () => {
+    expect(new ApiError(401, "Invalid credentials").message).toBe("Неверная почта или пароль.");
+    expect(new ApiError(409, "Teacher has a lecture in this slot").message).toContain("лекция");
+    expect(new ApiError(503, "Service Unavailable").message).toContain("повторите");
+    expect(new ApiError(409, "Конфликт").message).toBe("Конфликт");
+  });
+
   it("expires only the session that sent the request", async () => {
     setAccessToken("first");
     let release!: (r: Response) => void;
@@ -136,7 +143,8 @@ describe("api client", () => {
     ).rejects.toMatchObject({
       name: "ApiError",
       status: 409,
-      message: "Debt already has an active registration",
+      detail: "Debt already has an active registration",
+      message: "По этой задолженности вы уже записаны на пересдачу.",
     });
 
     try {
@@ -151,7 +159,7 @@ describe("api client", () => {
     } catch (error) {
       expect(error).toBeInstanceOf(ApiError);
       expect((error as ApiError).status).toBe(422);
-      expect((error as ApiError).message).toBe("Input should be greater than 0");
+      expect((error as ApiError).message).toBe("Укажите количество студентов больше нуля.");
     }
   });
   it("requests recommendations with repeated debt IDs and applies the selected items", async () => {
@@ -209,7 +217,7 @@ describe("api client", () => {
     expect(new Headers(mock.mock.calls[1][1]?.headers).get("Authorization")).toBe("Bearer test");
     await expect(api.admin.exportRetakes()).rejects.toMatchObject({
       status: 403,
-      message: "Forbidden",
+      message: "Недостаточно прав для этого действия.",
     });
   });
 });

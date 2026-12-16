@@ -2,7 +2,7 @@ import { useUnreadNotifications } from "./useUnreadNotifications";
 import { useStudentGroup } from "./useStudentGroup";
 import { Alert, Avatar, Badge, Breadcrumb, Button, Card, Flex, Spin, Typography } from "antd";
 import { Bell, LogOut, UserRound, UsersRound } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useSession } from "@/api/sessionContext";
 import type { CurrentUserRead } from "@/api/types";
 import "./ProfilePage.scss";
@@ -38,6 +38,7 @@ function NotificationLink() {
 
 export function ProfilePage({ user }: { user: CurrentUserRead }) {
   const { logout } = useSession();
+  const navigate = useNavigate();
   const initials = user.full_name
     .trim()
     .split(/\s+/)
@@ -80,7 +81,15 @@ export function ProfilePage({ user }: { user: CurrentUserRead }) {
             </Card>
           )}
         </div>
-        <Button block danger icon={<LogOut size={18} aria-hidden />} onClick={logout}>
+        <Button
+          block
+          danger
+          icon={<LogOut size={18} aria-hidden />}
+          onClick={() => {
+            logout();
+            void navigate("/", { replace: true });
+          }}
+        >
           Выйти из аккаунта
         </Button>
       </Flex>

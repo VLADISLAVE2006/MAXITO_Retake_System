@@ -327,6 +327,13 @@ test("student opens profile, checks notifications and logs out", async (t) => {
   await p.getByRole("button", { name: "Назад" }).click();
   await p.getByRole("button", { name: "Выйти из аккаунта" }).click();
   await p.getByText("Вход в сервис пересдач").waitFor();
+  await p.route("**/api/v1/auth/login", (route) =>
+    route.fulfill({ json: { access_token: "next" } }),
+  );
+  await p.getByPlaceholder("Введите email").fill("student@example.test");
+  await p.getByPlaceholder("Введите пароль").fill("test");
+  await p.getByRole("button", { name: "Войти" }).click();
+  await p.waitForURL("**/retakes");
 });
 
 test("archive replaces upcoming sessions with archive cards", async (t) => {
@@ -701,7 +708,7 @@ test("admin sees archived participants even with a zero active count", async (t)
     ],
   });
   await p.locator(".debtors").getByText("Архивов Иван", { exact: true }).waitFor();
-  assert.equal(await p.locator(".debtors b").first().innerText(), "1");
+  await p.locator(".debtors span").filter({ hasText: "Записался 1 студент" }).waitFor();
 });
 
 test("admin sees cancellation in the session header", async (t) => {
@@ -741,4 +748,61 @@ test("retry after login keeps the issued token without resubmitting credentials"
   await p.getByRole("button", { name: "Повторить" }).click();
   await p.getByText("Выбрать предметы").waitFor();
   assert.equal(await p.evaluate(() => localStorage.getItem("retakes_access_token")), "new-token");
+});
+
+test("a stale booking conflict refreshes the registration and slot without retrying the write", async (t) => {
+  let writes = 0;
+  const p = await open(t, "student", "/retakes/41", {
+    ...student,
+    "GET registrations": () => ({ json: writes ? [registration] : [] }),
+    "GET debts/41/retakes": () => ({ json: [{ ...retake, registered_count: writes }] }),
+    "POST registrations": () => {
+      writes++;
+      return { status: 409, json: { detail: "Debt already has an active registration" } };
+    },
+  });
+  await p.getByRole("button", { name: "Записаться" }).click();
+  await p.getByText("По этой задолженности вы уже записаны на пересдачу.").waitFor();
+  await p.getByRole("button", { name: "Отменить запись" }).waitFor();
+  await p.getByText("1/5", { exact: true }).waitFor();
+  assert.equal(await p.getByRole("button", { name: "Записаться" }).count(), 0);
+  assert.equal(writes, 1);
+});
+
+test("long discipline filters fit narrow calendar screens", async (t) => {
+  const name = "Тестирование программного обеспечения";
+  const p = await open(t, "admin", "/admin/retakes/schedule?discipline=1&date=2027-01-01", {
+    "GET retakes": [{ ...retake, discipline_name: name }],
+    "GET schedule-period": { start_date: null, end_date: null },
+  });
+  await p.locator(".admin-filters").getByText(name).waitFor();
+  for (const width of [320, 360, 390]) {
+    await p.setViewportSize({ width, height: 800 });
+    assert.ok(
+      await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      String(width),
+    );
+  }
+});
+
+test("teacher sees a loading indicator before the participant count", async (t) => {
+  const p = await open(t, "teacher", "/teacher/retakes?tab=sessions", {
+    "GET profile": { id: 2 },
+    "GET disciplines": [discipline],
+    "GET retakes": [{ ...retake, elapsed: false }],
+    "GET schedule-period": { start_date: null, end_date: null },
+    "GET disciplines/1/debtors": [],
+    "GET disciplines/1/statistics": {},
+  });
+  const { promise: pending, resolve } = Promise.withResolvers();
+  await p.route("**/retakes/9/participants", (route) => resolve(route));
+  await p.locator(".teacher-list .card-action").click();
+  const header = p.locator(".debtors .schedule-card-line");
+  await header.getByText("Список записанных").waitFor();
+  assert.doesNotMatch(await header.innerText(), /Записалось 0/);
+  await header.getByRole("status", { name: "Загрузка списка студентов" }).waitFor();
+  await (await pending).fulfill({ json: [] });
+  await header.locator("b").waitFor();
+  assert.match(await header.innerText(), /Записалось 0 студентов/);
+  assert.equal(await header.getByRole("status").count(), 0);
 });

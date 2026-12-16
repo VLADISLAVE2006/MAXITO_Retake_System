@@ -1,3 +1,4 @@
+import { formatErrorMessage } from "./errorMessage";
 import type {
   CalendarRead,
   SlotAvailabilityRead,
@@ -44,14 +45,6 @@ export const sessionEvents = new EventTarget();
 const TOKEN_STORAGE_KEY = "retakes_access_token";
 
 export const API_BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? "/api/v1";
-
-function formatErrorMessage(status: number, detail: ApiErrorDetail | null | undefined): string {
-  if (typeof detail === "string" && detail.length > 0) return detail;
-  if (Array.isArray(detail) && detail.length > 0) {
-    return detail.map((item) => item.msg).join("; ");
-  }
-  return `HTTP ${status}`;
-}
 
 export class ApiError extends Error {
   status: number;

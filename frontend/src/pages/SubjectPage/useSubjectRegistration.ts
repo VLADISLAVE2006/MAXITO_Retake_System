@@ -15,19 +15,25 @@ export function useSubjectRegistration(
     (reg) => reg.student_debt_id === debtId && reg.status === "active",
   );
 
-  const loadRetakes = useCallback(async () => {
-    try {
-      const list = await api.student.availableRetakes(debtId);
-      setAvailable(list);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Не удалось загрузить даты пересдачи");
-    } finally {
-      setLoading(false);
-    }
-  }, [debtId]);
+  const loadRetakes = useCallback(
+    (signal?: AbortSignal) =>
+      api.student
+        .availableRetakes(debtId, { signal })
+        .then(setAvailable)
+        .catch((err: unknown) => {
+          if (!signal?.aborted)
+            setError(err instanceof ApiError ? err.message : "Не удалось загрузить даты пересдачи");
+        })
+        .finally(() => {
+          if (!signal?.aborted) setLoading(false);
+        }),
+    [debtId],
+  );
 
   useEffect(() => {
-    void loadRetakes();
+    const controller = new AbortController();
+    void loadRetakes(controller.signal);
+    return () => controller.abort();
   }, [loadRetakes]);
 
   const bookingSlot = activeReg ? retakeReadToSlot(activeReg.retake, debtId) : undefined;
@@ -37,15 +43,20 @@ export function useSubjectRegistration(
     bookingSlot && !optionSlots.some((slot) => slot.id === bookingSlot.id)
       ? [bookingSlot, ...optionSlots]
       : optionSlots;
+  async function refreshRegistration() {
+    setLoading(true);
+    await Promise.all([onRefresh(), loadRetakes()]);
+  }
+
   async function mutate(action: () => Promise<unknown>, message: string) {
     setSubmitting(true);
     setError(null);
     try {
       await action();
-      setLoading(true);
-      await Promise.all([onRefresh(), loadRetakes()]);
+      await refreshRegistration();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : message);
+      if (err instanceof ApiError && err.status === 409) await refreshRegistration();
     } finally {
       setSubmitting(false);
     }
