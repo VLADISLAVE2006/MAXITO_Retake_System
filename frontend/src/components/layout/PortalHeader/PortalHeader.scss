@@ -38,6 +38,11 @@
   overflow-wrap: anywhere;
 }
 
+.profile .ant-badge {
+  display: flex;
+  color: inherit;
+}
+
 .profile:hover {
   color: var(--profile-link-hover);
 }

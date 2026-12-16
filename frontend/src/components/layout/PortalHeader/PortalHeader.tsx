@@ -1,4 +1,4 @@
-import { theme } from "antd";
+import { Badge, theme } from "antd";
 import { useSyncExternalStore, type CSSProperties } from "react";
 import { BookMarked, GraduationCap, LayoutGrid, UserRound } from "lucide-react";
 import { useUnreadNotifications } from "@/pages/ProfilePage/useUnreadNotifications";
@@ -22,10 +22,7 @@ function subscribe(onChange: () => void) {
   return () => mobile.removeEventListener("change", onChange);
 }
 
-function BottomBar({ retakesPath }: { retakesPath: string }) {
-  const { pathname } = useLocation();
-  const unread = useUnreadNotifications(pathname !== "/notifications");
-
+function BottomBar({ retakesPath, unread }: { retakesPath: string; unread: boolean }) {
   return (
     <nav className="bottom-bar" aria-label="Разделы портала">
       {sections(retakesPath).map(({ label, Icon, to }) =>
@@ -53,7 +50,9 @@ function BottomBar({ retakesPath }: { retakesPath: string }) {
 export function PortalHeader({ student, retakesPath }: { student?: string; retakesPath?: string }) {
   const { token } = theme.useToken();
   const isMobile = useSyncExternalStore(subscribe, () => mobile.matches);
-  if (isMobile) return retakesPath ? <BottomBar retakesPath={retakesPath} /> : null;
+  const { pathname } = useLocation();
+  const unread = useUnreadNotifications(!!student && pathname !== "/notifications");
+  if (isMobile) return retakesPath ? <BottomBar retakesPath={retakesPath} unread={unread} /> : null;
 
   return (
     <header className="portal-header">
@@ -89,9 +88,12 @@ export function PortalHeader({ student, retakesPath }: { student?: string; retak
           <NavLink
             className="profile"
             to="/profile"
+            aria-description={unread ? "Есть непрочитанные уведомления" : undefined}
             style={{ "--profile-link-hover": token.colorLinkHover } as CSSProperties}
           >
-            <UserRound size={14} aria-hidden="true" />
+            <Badge dot={unread} color={token.colorPrimary}>
+              <UserRound size={14} aria-hidden="true" />
+            </Badge>
             <span>{student}</span>
           </NavLink>
         )}
