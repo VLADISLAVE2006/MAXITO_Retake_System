@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useSubjectRegistration } from "./useSubjectRegistration";
-import { Alert, Breadcrumb, Button, Empty, Modal, Result, Space, Spin } from "antd";
+import { Alert, Breadcrumb, Button, Empty, Modal, Result, Spin } from "antd";
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router";
 import type { RegistrationRead, RetakeRead } from "@/api";
@@ -132,14 +132,14 @@ function SubjectDetails({
             <section className="schedule-timeline" aria-label="Варианты пересдачи">
               <div className="subject-slot-action">
                 {alreadyBooked ? (
-                  <Space orientation="vertical" style={{ width: "100%" }} size="small">
+                  <div className="subject-booking-actions">
                     <p className="subject-booked" role="status">
                       Вы записаны
                     </p>
-                    <Button block danger loading={submitting} onClick={() => void handleCancel()}>
+                    <Button loading={submitting} onClick={() => void handleCancel()}>
                       Отменить запись
                     </Button>
-                  </Space>
+                  </div>
                 ) : (
                   <Button
                     type="primary"

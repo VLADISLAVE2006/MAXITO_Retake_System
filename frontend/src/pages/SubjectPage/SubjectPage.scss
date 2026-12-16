@@ -24,11 +24,28 @@
 .subject-slot-action {
   margin-bottom: 26px;
 }
+.subject-booking-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+
+  .ant-btn {
+    flex: 1 1 144px;
+    height: auto;
+    min-height: 42px;
+    border-radius: 10px;
+    color: var(--accent-main);
+    font-size: 15px;
+    font-weight: 500;
+    box-shadow: none;
+  }
+}
 .subject-slot-action > .ant-btn,
 .subject-booked {
   min-height: 42px;
 }
 .subject-booked {
+  flex: 2 1 200px;
   display: grid;
   place-items: center;
   padding: 6px 12px;
