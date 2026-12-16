@@ -322,11 +322,13 @@ def test_admin_calendar_requires_admin(admin_client):
             assert admin_client.get(path, headers={'Authorization': 'Bearer ' + create_access_token(user_id)}).status_code == 403
 
 
-def test_admin_exports_all_scheduled_retakes_as_xlsx(admin_client):
+def test_admin_exports_only_non_archived_scheduled_retakes_as_xlsx(admin_client):
     db_gen = app.dependency_overrides[get_db]()
     try:
         db = next(db_gen)
         db.get(Discipline, 1).name = '=2+2'
+        db.add(DayRetake(id=4, discipline_id=1, responsible_teacher_id=1, created_by=3, time_slot_id=1,
+                         date=date(2026, 12, 13), aud_number='Archive', projected_count=10, status='scheduled'))
         db.commit()
     finally:
         db_gen.close()

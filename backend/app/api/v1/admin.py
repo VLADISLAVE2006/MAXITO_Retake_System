@@ -127,6 +127,8 @@ def export_retakes(db: Session = Depends(get_db)):
         cell.font = Font(bold=True)
     labels = {'exam': 'Экзамен', 'credit': 'Зачет', 'coursework': 'Курсовая работа'}
     for item in calendar_items(db, rows):
+        if item.elapsed:
+            continue
         values = ['ИРИП', 'Кафедра индустриального программирования', item.discipline_name,
                   ', '.join(group.name for group in item.groups), labels[item.assessment_type],
                   item.date, item.time_slot.start_time, item.time_slot.end_time, item.aud_number]
