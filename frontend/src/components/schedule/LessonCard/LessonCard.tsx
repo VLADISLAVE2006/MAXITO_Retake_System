@@ -2,20 +2,12 @@ import { Card, Tag } from "antd";
 import type { CalendarEvent } from "@/api";
 import { eventLabel } from "@/pages/useCalendar";
 import { type Slot } from "@/schedule";
-import { colors } from "@/assets/theme";
+import { lessonBadges } from "./lessonBadges";
 import "./LessonCard.scss";
-
-const badges = {
-  lecture: ["ЛК", colors.accent],
-  practice: ["ПР", colors.booked],
-  laboratory: ["ЛАБ", colors.lab],
-  retake: ["ПЕР", colors.retake],
-  lesson: ["Занятие", colors.accent],
-};
 
 export function LessonBadge({ event }: { event?: CalendarEvent }) {
   const [label, color] =
-    badges[event?.event_type === "lesson" ? (event.lesson_type ?? "lesson") : "retake"];
+    lessonBadges[event?.event_type === "lesson" ? (event.lesson_type ?? "lesson") : "retake"];
   return (
     <Tag variant="solid" color={color} title={event && eventLabel(event)}>
       {label}

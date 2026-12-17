@@ -62,6 +62,7 @@
     background: none;
     display: grid;
     justify-items: center;
+    align-content: start;
     gap: 4px;
     color: var(--text-main);
     font: inherit;
@@ -83,16 +84,16 @@
   }
   .week-days span {
     display: flex;
-    gap: 3px;
-    height: 5px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px;
+    width: clamp(30px, 8vw, 38px);
+    min-height: 5px;
   }
-  i {
+  .week-days i {
     border-radius: 50%;
     width: 5px;
-    background: var(--accent-main);
-  }
-  .booked-dot {
-    background: var(--tag-booked);
+    height: 5px;
   }
   .assignment-options {
     display: grid;
