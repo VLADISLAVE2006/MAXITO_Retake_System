@@ -1,1 +1,1 @@
-export { LessonCard } from "./LessonCard";
+export { LessonBadge, LessonCard } from "./LessonCard";

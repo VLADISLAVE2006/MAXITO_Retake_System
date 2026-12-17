@@ -1,25 +1,18 @@
 import "@/pages/SubjectPage/SubjectPage.scss";
 import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
-import { eventKey, eventLabel } from "../useCalendar";
+import { eventKey } from "../useCalendar";
 import { SlotAvailability } from "./StudentAvailability";
 import { useRetakeAssignment, type AssignmentOptions } from "./useRetakeAssignment";
 import { Alert, Breadcrumb, Button, ConfigProvider, Input, Select, Tag } from "antd";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { searchableFilterProps } from "@/components/retakes/RetakeStatusFilter/filterSelectProps";
-import { colors, statusFilterTheme } from "@/assets/theme";
+import { statusFilterTheme } from "@/assets/theme";
 import { ScheduleBreak } from "@/components/schedule/ScheduleBreak";
 import { formatTimeSlot, addDaysIso, formatIsoDateRu } from "@/schedule";
-import "@/components/schedule/LessonCard/LessonCard.scss";
+import { LessonBadge } from "@/components/schedule/LessonCard";
 import "./TeacherRetakeAssignmentPage.scss";
 
-const badges = {
-  lecture: ["ЛК", colors.accent],
-  practice: ["ПР", colors.booked],
-  laboratory: ["ЛАБ", colors.lab],
-  retake: ["ПЕР", colors.retake],
-  lesson: ["Занятие", colors.accent],
-};
 const title = "Назначение пересдачи";
 const weekdays = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"];
 
@@ -252,21 +245,10 @@ export function RetakeAssignmentForm(props: Props) {
                         </span>
                         <span className="lesson-card">
                           {(events.length ? events : [null]).map((event) => {
-                            const badge =
-                              event &&
-                              badges[
-                                event.event_type === "retake"
-                                  ? "retake"
-                                  : (event.lesson_type ?? "lesson")
-                              ];
                             return (
                               <Fragment key={event ? eventKey(event) : slot.id}>
                                 <span className="card-row lesson-header">
-                                  {event && badge && (
-                                    <Tag variant="solid" color={badge[1]} title={eventLabel(event)}>
-                                      {badge[0]}
-                                    </Tag>
-                                  )}
+                                  {event && <LessonBadge event={event} />}
                                   <Tag variant="filled">{slot.para_number} пара</Tag>
                                   <span className="lesson-time">{formatTimeSlot(slot)}</span>
                                 </span>

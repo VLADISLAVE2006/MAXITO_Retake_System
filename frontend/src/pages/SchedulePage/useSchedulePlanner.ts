@@ -20,7 +20,7 @@ export function useSchedulePlanner(
   const [keep, setKeep] = useState(true);
   const [draft, setDraft] = useState<Slot[]>([]);
   const [changes, setChanges] = useState<ApplyRecommendationItem[]>([]);
-  const [view, setView] = useState<{ day: string; debtId: number }>();
+  const [view, setView] = useState<{ day: string; debtId?: number }>();
   const [alternatives, setAlternatives] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

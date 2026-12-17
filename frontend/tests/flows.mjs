@@ -82,10 +82,30 @@ async function open(t, role, path, handlers, timeSlots = [slot]) {
   return page;
 }
 const student = {
+  "GET calendar": { events: [] },
   "GET debts": [debt],
   "GET statistics": { eligible_debts: 1, registered_debts: 0, ineligible_debts: 0 },
   "GET registrations": [],
 };
+test("student timeline shows group lessons beside bookings without duplicate retakes", async (t) => {
+  const p = await open(t, "student", "/retakes/schedule", {
+    ...student,
+    "GET registrations": [registration],
+    "GET debts/41/retakes": [retake],
+    "GET calendar": {
+      events: [
+        { ...retake, event_type: "retake" },
+        { ...retake, event_type: "lesson", lesson_type: "lecture", discipline_name: "Физика" },
+      ],
+    },
+  });
+  const row = p.locator(".lesson-row.overlap");
+  await row.getByText("Физика").waitFor();
+  await row.getByText("ЛК", { exact: true }).waitFor();
+  await row.getByText("ПЕР", { exact: true }).waitFor();
+  assert.equal(await row.locator(".lesson-card").count(), 2);
+  assert.deepEqual(await row.getByRole("button").allTextContents(), ["Алгебра"]);
+});
 test("planner preserves the draft on conflict and applies the correct debt", async (t) => {
   const writes = [];
   let ids;

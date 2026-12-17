@@ -1,6 +1,8 @@
 import { Fragment } from "react";
-import { Empty } from "antd";
-import { type Slot } from "@/schedule";
+import { useCalendar } from "@/pages/useCalendar";
+import { shortName } from "@/utils/shortName";
+import { Alert, Button, Empty, Spin } from "antd";
+import { formatTimeSlot, type Slot } from "@/schedule";
 import { LessonCard } from "../LessonCard";
 import { ScheduleBreak } from "../ScheduleBreak";
 import { ScheduleDateNavigation } from "../ScheduleDateNavigation";
@@ -22,14 +24,37 @@ export function ScheduleTimeline({
   onDay: (day: string) => void;
   onSlot?: (slot: Slot) => void;
 }) {
-  const items = entries.filter((s) => s.date === day);
+  const calendar = useCalendar("student", day, day);
+  const lessons = calendar.events
+    .filter((e) => e.event_type === "lesson" && e.date === day)
+    .map((e) => ({
+      id: e.id,
+      event: e,
+      period: e.time_slot.para_number,
+      timeLabel: formatTimeSlot(e.time_slot),
+      subject: e.discipline_name,
+      room: e.aud_number,
+      teacher: shortName(e.teacher_name),
+    }));
+  const items = [...entries.filter((s) => s.date === day), ...lessons];
   const groups = [...new Set(items.map(({ period }) => period))].sort((a, b) => a - b);
 
   return (
-    <section className="schedule-timeline" aria-label="Пересдачи на выбранную дату">
+    <section className="schedule-timeline" aria-label="Расписание на выбранную дату">
       <ScheduleDateNavigation day={day} onDay={onDay} />
-      {groups.length === 0 && (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="На этот день пересдач нет" />
+      {calendar.loading && <Spin />}
+      {calendar.failed && (
+        <Alert
+          type="warning"
+          title="Не удалось загрузить занятия группы"
+          action={<Button onClick={calendar.retry}>Повторить</Button>}
+        />
+      )}
+      {!calendar.loading && !calendar.failed && groups.length === 0 && (
+        <Empty
+          image={Empty.PRESENTED_IMAGE_SIMPLE}
+          description="На этот день нет занятий и пересдач"
+        />
       )}
       {groups.map((period, index) => {
         const previous = groups[index - 1];
@@ -49,9 +74,9 @@ export function ScheduleTimeline({
             <div className={row.length > 1 ? "lesson-row overlap" : "lesson-row"}>
               {row.map((lesson) => (
                 <LessonCard
-                  key={lesson.debtId + "-" + lesson.id}
+                  key={"debtId" in lesson ? lesson.debtId + "-" + lesson.id : "lesson-" + lesson.id}
                   lesson={lesson}
-                  onSelect={onSlot ? () => onSlot(lesson) : undefined}
+                  onSelect={onSlot && "debtId" in lesson ? () => onSlot(lesson) : undefined}
                 />
               ))}
             </div>
