@@ -26,11 +26,11 @@ def test_sample_seed_is_repeatable_and_keeps_existing_data():
         assert set(db.scalars(select(Discipline.sdo_url))) == {'https://online-edu.mirea.ru/'}
         before = {model: db.scalar(select(func.count()).select_from(model)) for model in
                   (User, Discipline, StudentDebt, ScheduleLesson, DayRetake, Registration)}
-        assert seed_sample(db, date(2026, 12, 16)) is False
+        assert seed_sample(db, date(2026, 12, 17)) is False
         db.commit()
         assert before == {model: db.scalar(select(func.count()).select_from(model)) for model in before}
         assert {9, 10, 42} <= set(db.scalars(select(StudentDebt.current_points)))
-        assert before[User] >= 6 and before[Registration] >= 1 and before[ScheduleLesson] >= 3
+        assert before[User] >= 6 and before[Registration] >= 1 and before[ScheduleLesson] == 111
         assert verify_password(PASSWORD, db.scalar(select(User).where(User.email == 'anna.sokolova@example.invalid')).password_hash)
         assert db.get(SchedulePeriod, 1).start_date == date(2026, 1, 1)
         assert any(day > date(2026, 12, 16) for day in db.scalars(select(DayRetake.date)))
@@ -100,10 +100,15 @@ def test_sample_recommendations(monkeypatch):
         assert db.scalar(select(func.count()).select_from(Teacher)) == 5
         anna = db.scalar(select(Student).join(User).where(User.email == 'anna.sokolova@example.invalid'))
         ids = db.scalars(select(StudentDebt.id).where(StudentDebt.student_id == anna.id)).all()
+        lessons = db.scalars(select(ScheduleLesson).where(ScheduleLesson.group_id == anna.group_id)).all()
+        assert len({lesson.date for lesson in lessons}) >= 10
+        assert len({(lesson.date, lesson.time_slot_id) for lesson in lessons}) == len(lessons)
+        assert any(lesson.date == today for lesson in lessons)
         fixed = recommendations(ids, False, anna, db)['items']
         flexible = recommendations(ids, True, anna, db)['items']
         assert len(fixed) == len(flexible) == len(ids) == 5
-        assert {item['action'] for item in fixed} == {'keep', 'create'}
+        assert [item['action'] for item in fixed].count('keep') == 1
+        assert [item['action'] for item in fixed].count('create') == 4
         assert 'transfer' in {item['action'] for item in flexible}
         assert any(item['has_gap'] for item in flexible)
         maxim = db.scalar(select(Student).join(User).where(User.email == 'maxim.orlov@example.invalid'))

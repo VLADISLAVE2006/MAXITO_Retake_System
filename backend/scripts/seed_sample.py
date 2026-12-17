@@ -190,12 +190,64 @@ def seed_publication_example(db, today):
     return True
 
 
+def seed_group_lessons(db):
+    groups = db.scalars(select(StudentGroup).where(StudentGroup.name.in_(
+        [f'TEST-{n:02}-24' for n in range(1, 5)])).order_by(StudentGroup.name)).all()
+    slots = dict(db.execute(select(TimeSlot.para_number, TimeSlot.id)).all())
+    lessons = db.scalars(select(ScheduleLesson).where(
+        ScheduleLesson.group_id.in_([group.id for group in groups])).order_by(ScheduleLesson.id)).all()
+    rooms = {'lecture': 'В-112 В-78', 'practice': 'А-223 В-78', 'laboratory': 'А-219 В-78'}
+    templates = {}
+    for lesson in lessons:
+        if lesson.aud_number == rooms.get(lesson.lesson_type):
+            templates.setdefault(lesson.lesson_type, lesson)
+    if templates.keys() != rooms.keys():
+        return False
+
+    start = templates['lecture'].date - timedelta(days=7)
+    occupied = {(row.date, row.time_slot_id, row.group_id) for row in lessons}
+    busy = {(row.date, row.time_slot_id, row.teacher_id) for row in lessons}
+    busy.update(db.execute(select(DayRetake.date, DayRetake.time_slot_id, DayRetake.responsible_teacher_id)
+                           .where(DayRetake.status == 'scheduled')))
+    created = False
+    for day, first, kinds in [
+        (0, 1, ('lecture', 'practice', 'laboratory')),
+        (1, 2, ('practice', 'lecture')),
+        (2, 1, ('laboratory', 'practice')),
+        (4, 2, ('lecture', 'laboratory')),
+        (5, 1, ('practice', 'lecture', 'laboratory')),
+        (6, 2, ('laboratory', 'practice')),
+        (7, 6, ('practice',)),
+        (9, 4, ('lecture',)),
+        (10, 3, ('laboratory', 'practice')),
+        (11, 2, ('lecture', 'practice')),
+        (12, 1, ('practice',)),
+        (13, 1, ('lecture', 'laboratory', 'practice')),
+    ]:
+        date = start + timedelta(days=day)
+        for offset, group in enumerate(groups):
+            for number, kind in enumerate(kinds, first + offset):
+                slot = slots[(number - 1) % 7 + 1]
+                source = templates[kind]
+                if (date, slot, group.id) in occupied or (date, slot, source.teacher_id) in busy:
+                    continue
+                db.add(ScheduleLesson(group_id=group.id, discipline_id=source.discipline_id,
+                                      teacher_id=source.teacher_id, time_slot_id=slot, date=date,
+                                      aud_number=source.aud_number, lesson_type=kind))
+                occupied.add((date, slot, group.id))
+                busy.add((date, slot, source.teacher_id))
+                created = True
+    db.flush()
+    return created
+
+
 def seed_sample(db, today):
     existing = set(db.scalars(select(User.email).where(User.email.in_([p[0] for p in PEOPLE]))))
     if existing == {p[0] for p in PEOPLE}:
         archived = seed_archived_retakes(db, today)
         recommendations = seed_recommendation_examples(db, today)
-        return seed_publication_example(db, today) or recommendations or archived
+        publication = seed_publication_example(db, today)
+        return seed_group_lessons(db) or publication or recommendations or archived
     if existing:
         raise ValueError('A sample account already exists; no data was changed')
     if db.scalar(select(StudentGroup.id).where(StudentGroup.name.in_(['TEST-01-24', 'TEST-02-24']))):
@@ -267,6 +319,7 @@ def seed_sample(db, today):
     seed_archived_retakes(db, today)
     seed_recommendation_examples(db, today)
     seed_publication_example(db, today)
+    seed_group_lessons(db)
     return True
 
 

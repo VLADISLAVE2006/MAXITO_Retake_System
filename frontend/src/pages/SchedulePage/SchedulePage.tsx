@@ -1,6 +1,6 @@
-import { formatDayGap } from "@/schedule";
+import { moscowToday, formatDayGap } from "@/schedule";
 import { Link } from "react-router";
-import { Alert, Breadcrumb, Empty, ConfigProvider } from "antd";
+import { Alert, Breadcrumb, ConfigProvider } from "antd";
 import { ArrowLeft } from "lucide-react";
 import type { RegistrationRead } from "@/api";
 import { ScheduleBreak } from "@/components/schedule/ScheduleBreak";
@@ -109,30 +109,23 @@ export function SchedulePage({
                   );
                 })}
             </div>
-            {ready ? (
-              <>
-                <ScheduleTimeline
-                  day={view?.day ?? slot.date}
-                  entries={entries}
-                  onDay={(day) => setView({ debtId: slot.debtId, day })}
-                  onSlot={(entry) => showSlot(entry)}
-                />
-                <ScheduleDetails
-                  key={slot.debtId + "-" + slot.id}
-                  assessment={courses.find((c) => c.id === slot.debtId)?.assessment}
-                  slot={slot}
-                  entries={entries}
-                  bookings={bookings}
-                  alternatives={alternatives}
-                  onAlternatives={setAlternatives}
-                  draft={phase === "draft"}
-                />
-              </>
-            ) : (
-              <Empty
-                className="planner-empty"
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="Нет расписания"
+
+            <ScheduleTimeline
+              day={view?.day ?? slot?.date ?? moscowToday()}
+              entries={entries}
+              onDay={(day) => setView({ debtId: slot?.debtId, day })}
+              onSlot={(entry) => showSlot(entry)}
+            />
+            {slot && (
+              <ScheduleDetails
+                key={slot.debtId + "-" + slot.id}
+                assessment={courses.find((c) => c.id === slot.debtId)?.assessment}
+                slot={slot}
+                entries={entries}
+                bookings={bookings}
+                alternatives={alternatives}
+                onAlternatives={setAlternatives}
+                draft={phase === "draft"}
               />
             )}
           </div>
