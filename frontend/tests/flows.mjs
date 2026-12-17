@@ -195,7 +195,7 @@ test("teacher can select Saturday but Sundays stay disabled across weeks", async
     "GET availability": (_, url) =>
       url.searchParams.get("date") === "2026-12-19"
         ? { status: 503, json: {} }
-        : { json: [{ time_slot_id: 7, availability_percentage: 80 }] },
+        : { json: [{ time_slot_id: 7, availability_percentage: 79.67 }] },
   });
   await p.locator(".availability").getByText("80%").waitFor();
   assert.equal(await p.locator(".assignment form details").count(), 0);
@@ -517,7 +517,7 @@ test("teacher compares availability before selecting a free slot", async (t) => 
         requests.push(url.search);
         return {
           json: [
-            { time_slot_id: 8, availability_percentage: 30 },
+            { time_slot_id: 8, availability_percentage: 30.33 },
             { time_slot_id: 7, availability_percentage: 80 },
             { time_slot_id: 9, availability_percentage: 20 },
           ],
