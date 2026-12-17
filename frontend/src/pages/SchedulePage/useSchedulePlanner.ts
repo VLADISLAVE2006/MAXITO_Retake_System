@@ -40,7 +40,7 @@ export function useSchedulePlanner(
     setPhase("select");
   }
   async function generate() {
-    if (busy || !selected.length) return;
+    if (busy || !selected.length) return false;
     setBusy(true);
     setError("");
     setNotice("");
@@ -64,7 +64,7 @@ export function useSchedulePlanner(
       }));
       if (!proposed.length) {
         setNotice(notes.join(" ").trim() || "Нет доступных дат");
-        return;
+        return false;
       }
       const items = planChanges(result.items, registrations);
       setDraft(buildDraftSchedule(bookings, proposed));
@@ -73,11 +73,13 @@ export function useSchedulePlanner(
       if (!items.length) notes.push("Изменений нет. Текущие записи сохранены.");
       setNotice(notes.filter(Boolean).join(" "));
       setPhase("draft");
+      return true;
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Не удалось получить рекомендации");
     } finally {
       setBusy(false);
     }
+    return false;
   }
   async function apply() {
     if (busy || !changes.length) return;

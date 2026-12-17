@@ -91,6 +91,11 @@ test("student timeline shows group lessons beside bookings without duplicate ret
   const p = await open(t, "student", "/retakes/schedule", {
     ...student,
     "GET registrations": [registration],
+    "GET recommendations": {
+      items: [{ student_debt_id: 41, action: "keep", retake }],
+      unassigned_debt_ids: [],
+      timed_out: false,
+    },
     "GET debts/41/retakes": [retake],
     "GET calendar": {
       events: [
@@ -99,12 +104,23 @@ test("student timeline shows group lessons beside bookings without duplicate ret
       ],
     },
   });
+  const results = p.locator(".schedule-timeline, .schedule-details");
+  await p.getByText("Выбрать предметы").waitFor();
+  assert.equal(await results.count(), 0);
+  await p.getByText("Выбрать предметы").click();
+  await p.getByText("Выбрать все").click();
+  assert.equal(await results.count(), 0);
+  await p.getByRole("button", { name: "Сформировать расписание" }).click();
   const row = p.locator(".lesson-row.overlap");
   await row.getByText("Физика").waitFor();
   await row.getByText("ЛК", { exact: true }).waitFor();
   await row.getByText("ПЕР", { exact: true }).waitFor();
   assert.equal(await row.locator(".lesson-card").count(), 2);
   assert.deepEqual(await row.getByRole("button").allTextContents(), ["Алгебра"]);
+  await p.getByLabel("Детали пересдачи").waitFor();
+  await p.getByText("Пересчитать расписание").click();
+  await p.getByText("Выбрать все").waitFor();
+  assert.equal(await results.count(), 0);
 });
 test("planner preserves the draft on conflict and applies the correct debt", async (t) => {
   const writes = [];
@@ -845,3 +861,99 @@ test("teacher sees a loading indicator before the participant count", async (t) 
   assert.match(await header.innerText(), /Записалось 0 студентов/);
   assert.equal(await header.getByRole("status").count(), 0);
 });
+
+test("mobile planner opens the draft, details and confirmation without losing the selection", async (t) => {
+  const p = await open(t, "student", "/retakes/schedule", {
+    ...student,
+    "GET recommendations": {
+      items: [{ student_debt_id: 41, action: "create", retake }],
+      unassigned_debt_ids: [],
+      timed_out: false,
+    },
+    "GET debts/41/retakes": [retake],
+    "POST recommendations/apply": { registrations: [registration] },
+  });
+  await p.setViewportSize({ width: 320, height: 720 });
+  const tab = (name) => p.getByRole("tab", { name, exact: true });
+  await p.getByText("Выбрать предметы").waitFor();
+  assert.equal(await p.getByRole("tab").count(), 0);
+  await p.getByText("Выбрать предметы").click();
+  await p
+    .getByText(/Алгебра/)
+    .first()
+    .click();
+  assert.equal(await p.getByRole("tab").count(), 0);
+  await p.getByRole("button", { name: "Сформировать расписание" }).click();
+  await p.locator(".lesson-card button").click();
+  await p.getByLabel("Детали пересдачи").waitFor();
+  assert.equal(await tab("Детали").getAttribute("aria-selected"), "true");
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await p.getByRole("button", { name: "Применить расписание" }).click();
+  await p.getByText("Расписание применено").waitFor();
+});
+
+test("mobile teacher keeps form values when choosing a time and switching to desktop", async (t) => {
+  const p = await open(t, "teacher", "/teacher/retakes/new", {
+    "GET profile": { id: 2 },
+    "GET disciplines": [discipline],
+    "GET retakes": [],
+    "GET calendar": { events: [] },
+    "GET availability": [],
+    "GET schedule-period": { start_date: "2026-12-15", end_date: "2027-01-15" },
+  });
+  await p.setViewportSize({ width: 360, height: 800 });
+  await p.getByRole("tab", { name: "Параметры" }).waitFor();
+  assert.ok(await p.getByRole("tab", { name: "Дата и время" }).isDisabled());
+  assert.ok(await p.getByRole("button", { name: "Выбрать дату и время" }).isDisabled());
+  await p.getByLabel("Аудитория").fill("В-123");
+  await p.getByRole("button", { name: "Выбрать дату и время" }).click();
+  const submit = p.getByRole("button", { name: "Назначить пересдачу" });
+  await p.getByRole("radio").first().waitFor();
+  assert.ok(await submit.isDisabled());
+  await p.getByRole("radio").first().check();
+  assert.ok(await submit.isEnabled());
+  await p.getByRole("tab", { name: "Параметры" }).click();
+  assert.equal(await p.getByLabel("Аудитория").inputValue(), "В-123");
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.getByRole("tablist").waitFor({ state: "detached" });
+  await p.getByRole("radio").first().waitFor();
+  assert.equal(await p.getByLabel("Аудитория").inputValue(), "В-123");
+});
+
+for (const role of ["teacher", "admin"]) {
+  test(
+    role + " mobile session keeps subject information and the participant list in two tabs",
+    async (t) => {
+      const teacher = role === "teacher";
+      const p = await open(
+        t,
+        role,
+        teacher ? "/teacher/retakes/1/9" : "/admin/retakes/schedule/9",
+        {
+          ...(teacher
+            ? {
+                "GET profile": { id: 2 },
+                "GET disciplines": [discipline],
+                "GET retakes": [retake],
+                "GET disciplines/1/debtors": [],
+                "GET disciplines/1/statistics": {},
+              }
+            : {
+                "GET retakes/9": retake,
+                "GET disciplines/1": { ...discipline, debts: [], retakes: [] },
+              }),
+          "GET retakes/9/participants": [],
+        },
+      );
+      await p.setViewportSize({ width: 360, height: 800 });
+      await p.getByRole("tab", { name: "Информация" }).waitFor();
+      assert.deepEqual(await p.getByRole("tab").allTextContents(), ["Информация", "Студенты"]);
+      await p.locator(".subject-overview").getByText(discipline.name).waitFor();
+      await p.locator(".course-groups").waitFor();
+      await p.locator(".session-info").waitFor();
+      await p.getByRole("tab", { name: "Студенты" }).click();
+      await p.getByText("Список записанных").waitFor();
+      assert.ok(await p.locator(".subject-overview").isHidden());
+    },
+  );
+}

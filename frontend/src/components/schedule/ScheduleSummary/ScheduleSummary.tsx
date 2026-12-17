@@ -1,6 +1,7 @@
 import { Button, Card, Tag } from "antd";
 import { colors } from "@/assets/theme";
 import { type SchedulePhase, type Slot } from "@/schedule";
+import "../ScheduleActions.scss";
 import "./ScheduleSummary.scss";
 
 interface ScheduleSummaryProps {

@@ -1,3 +1,4 @@
+import { SessionLayout } from "@/components/retakes/RetakeSession/SessionLayout";
 import { participantRow } from "@/components/retakes/StudentList/participantRow";
 import { useAdminSessionDetails } from "./useAdminSessionDetails";
 import { Alert, Spin, Breadcrumb, Button, Card, Tag, Modal, Select } from "antd";
@@ -159,42 +160,61 @@ function SessionDetail({
           </Link>
           <h1>{title}</h1>
         </div>
-        <Card className="subject-overview teacher-overview">
-          <div className="subject-identity">
-            <div className="subject-meta">
-              <Tag
-                variant="solid"
-                color={cancelled ? colors.blocked : elapsed ? colors.accent : colors.booked}
-              >
-                {cancelled ? "ОТМЕНЕНО" : elapsed ? "ЗАКРЫТО" : "ОТКРЫТО"}
-              </Tag>
-              <Tag variant="filled">{assessmentLabels[entry.assessment_type]}</Tag>
-            </div>
-            <h2>{entry.discipline_name}</h2>
-            <p>Семестры {detail?.semesters?.join(", ") || "—"}</p>
-            <Button
-              disabled={!detail?.sdo_url}
-              href={detail?.sdo_url ?? undefined}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Курс в СДО
-            </Button>
-          </div>
-          <div className="course-groups">
-            Учебные группы<p>{entry.groups.map((g) => g.name).join(", ") || "Нет данных"}</p>
-          </div>
-          <div className="course-totals">
-            <p>
-              Назначено пересдач <strong>{detail ? sessions.length : "—"}</strong>
-            </p>
-            <p>
-              Всего задолженностей <strong>{detail?.debts?.length ?? "—"}</strong>
-            </p>
-          </div>{" "}
-        </Card>
-        {detail === null && <Alert type="warning" title="Не удалось загрузить данные дисциплины" />}
-        <div className="teacher-content session-content">
+        <SessionLayout
+          key={entry.id}
+          overview={
+            <>
+              {" "}
+              <Card className="subject-overview teacher-overview">
+                <div className="subject-identity">
+                  <div className="subject-meta">
+                    <Tag
+                      variant="solid"
+                      color={cancelled ? colors.blocked : elapsed ? colors.accent : colors.booked}
+                    >
+                      {cancelled ? "ОТМЕНЕНО" : elapsed ? "ЗАКРЫТО" : "ОТКРЫТО"}
+                    </Tag>
+                    <Tag variant="filled">{assessmentLabels[entry.assessment_type]}</Tag>
+                  </div>
+                  <h2>{entry.discipline_name}</h2>
+                  <p>Семестры {detail?.semesters?.join(", ") || "—"}</p>
+                  <Button
+                    disabled={!detail?.sdo_url}
+                    href={detail?.sdo_url ?? undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Курс в СДО
+                  </Button>
+                </div>
+                <div className="course-groups">
+                  Учебные группы<p>{entry.groups.map((g) => g.name).join(", ") || "Нет данных"}</p>
+                </div>
+                <div className="course-totals">
+                  <p>
+                    Назначено пересдач <strong>{detail ? sessions.length : "—"}</strong>
+                  </p>
+                  <p>
+                    Всего задолженностей <strong>{detail?.debts?.length ?? "—"}</strong>
+                  </p>
+                </div>
+              </Card>
+              {detail === null && (
+                <Alert type="warning" title="Не удалось загрузить данные дисциплины" />
+              )}
+            </>
+          }
+          students={
+            <StudentList
+              roster={roster}
+              selected
+              count={participants ? roster.length : entry.registered_count}
+              loading={participants === undefined}
+              unavailable={participants === null ? "Список записанных пока недоступен" : undefined}
+            />
+          }
+        >
+          {" "}
           <section className="teacher-dates">
             {entry.can_replace_teacher && <ReplaceTeacher entry={entry} update={update} />}
             <RetakeSession
@@ -220,14 +240,7 @@ function SessionDetail({
               )}
             </RetakeSession>
           </section>
-          <StudentList
-            roster={roster}
-            selected
-            count={participants ? roster.length : entry.registered_count}
-            loading={participants === undefined}
-            unavailable={participants === null ? "Список записанных пока недоступен" : undefined}
-          />
-        </div>
+        </SessionLayout>
       </div>
     </>
   );

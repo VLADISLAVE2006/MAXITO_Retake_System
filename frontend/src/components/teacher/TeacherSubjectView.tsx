@@ -1,3 +1,6 @@
+import { SessionLayout } from "@/components/retakes/RetakeSession/SessionLayout";
+import { MobileTabs } from "@/components/layout/MobileTabs";
+import { useMobileLayout } from "@/components/layout/useMobileLayout";
 import { StudentList, type StudentRow } from "@/components/retakes/StudentList";
 import { participantRow } from "@/components/retakes/StudentList/participantRow";
 import { useTeacherSubjectData } from "./useTeacherSubjectData";
@@ -53,6 +56,57 @@ export function TeacherSubjectView({
     ),
   ].sort((a, b) => a - b);
   const groups = [...new Set(roster.map((s) => s.group))].sort();
+  const mobile = useMobileLayout();
+
+  const overview = (
+    <Card className="subject-overview teacher-overview">
+      <div className="subject-identity">
+        <div className="subject-meta">
+          <Tag variant="solid" color={colors.booked}>
+            ОТКРЫТО
+          </Tag>
+          <Tag variant="filled">{assessmentLabels[discipline.assessment_type]}</Tag>
+        </div>
+        <h2>{discipline.name}</h2>
+        {!loading && (
+          <p>
+            {semesters.length === 1
+              ? `Семестр ${semesters[0]} из 2`
+              : semesters.length
+                ? `Семестры ${semesters.join(" и ")}`
+                : "Семестр не указан"}
+          </p>
+        )}
+      </div>
+      <div className="course-groups">
+        Учебные группы
+        <p>{groups.length ? groups.join(", ") : "Нет данных"}</p>
+      </div>
+      <div className="course-totals">
+        <p>
+          Назначено пересдач{" "}
+          <strong>
+            {stats?.upcoming_retakes ??
+              retakes.filter((r) => r.status === "scheduled" && !r.elapsed).length}
+          </strong>
+        </p>
+        <p>
+          Всего задолженностей <strong>{stats?.total_debts ?? 0}</strong>
+        </p>
+        <p>
+          Записано на пересдачи <strong>{stats?.registered_debts ?? 0}</strong>
+        </p>
+      </div>
+    </Card>
+  );
+  const dates = (
+    <section className="teacher-dates" aria-label="Даты пересдач">
+      {children}
+    </section>
+  );
+  const list = (
+    <StudentList roster={roster} selected={!!selected} stats={stats} loading={loading} />
+  );
   return (
     <>
       <Breadcrumb
@@ -78,52 +132,30 @@ export function TeacherSubjectView({
           </Link>
           <h1>{selected ? formatIsoDateRu(selected.date) : discipline.name}</h1>
         </div>
-        <Card className="subject-overview teacher-overview">
-          <div className="subject-identity">
-            <div className="subject-meta">
-              <Tag variant="solid" color={colors.booked}>
-                ОТКРЫТО
-              </Tag>
-              <Tag variant="filled">{assessmentLabels[discipline.assessment_type]}</Tag>
-            </div>
-            <h2>{discipline.name}</h2>
-            {!loading && (
-              <p>
-                {semesters.length === 1
-                  ? `Семестр ${semesters[0]} из 2`
-                  : semesters.length
-                    ? `Семестры ${semesters.join(" и ")}`
-                    : "Семестр не указан"}
-              </p>
-            )}
-          </div>
-          <div className="course-groups">
-            Учебные группы
-            <p>{groups.length ? groups.join(", ") : "Нет данных"}</p>
-          </div>
-          <div className="course-totals">
-            <p>
-              Назначено пересдач{" "}
-              <strong>
-                {stats?.upcoming_retakes ??
-                  retakes.filter((r) => r.status === "scheduled" && !r.elapsed).length}
-              </strong>
-            </p>
-            <p>
-              Всего задолженностей <strong>{stats?.total_debts ?? 0}</strong>
-            </p>
-            <p>
-              Записано на пересдачи <strong>{stats?.registered_debts ?? 0}</strong>
-            </p>
-          </div>
-        </Card>
+
         {error && <Alert type="error" message={error} showIcon />}
-        <div className={selected ? "teacher-content session-content" : "teacher-content"}>
-          <section className="teacher-dates" aria-label="Даты пересдач">
-            {children}
-          </section>
-          <StudentList roster={roster} selected={!!selected} stats={stats} loading={loading} />
-        </div>
+        {selected ? (
+          <SessionLayout key={selected.id} overview={overview} students={list}>
+            {dates}
+          </SessionLayout>
+        ) : mobile ? (
+          <MobileTabs
+            defaultActiveKey="dates"
+            items={[
+              { key: "info", label: "Информация", children: overview },
+              { key: "dates", label: "Даты", children: dates },
+              { key: "debts", label: "Должники", children: list },
+            ]}
+          />
+        ) : (
+          <>
+            {overview}
+            <div className="teacher-content">
+              {dates}
+              {list}
+            </div>
+          </>
+        )}
       </div>
     </>
   );

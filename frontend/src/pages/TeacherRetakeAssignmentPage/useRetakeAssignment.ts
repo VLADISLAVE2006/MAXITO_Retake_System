@@ -1,3 +1,4 @@
+import { useMobileLayout } from "@/components/layout/useMobileLayout";
 import { useTeacherSchedulePeriod } from "@/components/teacher/useTeacherSchedulePeriod";
 import { useCalendar } from "../useCalendar";
 import { useEffect, useMemo, useState } from "react";
@@ -38,9 +39,8 @@ export function useRetakeAssignment({
     const preferred = initialDate || addDaysIso(todayIso, 2);
     return preferred < firstDate ? firstDate : skipSunday(preferred);
   });
-  const [timeSlotId, setTimeSlotId] = useState<number>(
-    () => editing?.time_slot.id ?? timeSlots[0]?.id ?? 1,
-  );
+  const mobile = useMobileLayout();
+  const [timeSlotId, setTimeSlotId] = useState(editing?.time_slot.id);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,7 +52,8 @@ export function useRetakeAssignment({
     week[0],
     week[6],
   );
-  const selectedSlot = timeSlots.find((s) => s.id === timeSlotId) ?? timeSlots[0];
+  const selectedSlot =
+    timeSlots.find((s) => s.id === timeSlotId) ?? (mobile ? undefined : timeSlots[0]);
   const myRetakes = useMemo(
     () => retakes.filter((r) => r.responsible_teacher_id === teacherId && r.status === "scheduled"),
     [retakes, teacherId],
@@ -162,7 +163,9 @@ export function useRetakeAssignment({
     date,
     setDate: (next: string) => {
       setError(null);
-      setDate(next < firstDate ? firstDate : skipSunday(next));
+      const nextDate = next < firstDate ? firstDate : skipSunday(next);
+      if (mobile && nextDate !== date) setTimeSlotId(undefined);
+      setDate(nextDate);
     },
     setTimeSlotId: (id: number) => {
       setError(null);

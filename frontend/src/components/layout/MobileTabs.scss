@@ -1,0 +1,83 @@
+.mobile-tabs {
+  min-width: 0;
+  .ant-tabs > .ant-tabs-nav {
+    margin-bottom: 16px;
+  }
+  .ant-tabs-nav-list {
+    width: 100%;
+    justify-content: space-around;
+  }
+  .ant-tabs-tab {
+    min-height: 44px;
+    justify-content: center;
+    font-weight: 500;
+    padding: 10px 4px;
+    font-size: clamp(13px, 3.8vw, 15px);
+  }
+  .ant-tabs-tab-active .ant-tabs-tab-btn {
+    color: var(--accent-text);
+  }
+  .ant-tabs-content-holder,
+  .ant-tabs-tabpane {
+    min-width: 0;
+  }
+  .subject-schedule {
+    margin: 0;
+  }
+  .teacher-content {
+    margin-top: 16px;
+  }
+}
+.mobile-actions {
+  position: sticky;
+  bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  z-index: 4;
+  display: grid;
+  gap: 6px;
+  padding: 10px 0;
+  margin-top: 12px;
+  background: var(--background-main);
+  border-top: 1px solid var(--stroke-main);
+  text-align: center;
+  font-size: 13px;
+  &.schedule-summary-actions {
+    padding-inline: 17px;
+  }
+  &:not(.schedule-summary-actions) .ant-btn {
+    min-height: 44px;
+    border-radius: 10px;
+  }
+}
+@media (max-width: 700px) {
+  .subject-page .subject-heading,
+  .schedule-page .schedule-heading {
+    margin-bottom: 10px;
+  }
+  .assignment:has(.mobile-tabs) {
+    display: block;
+  }
+  .mobile-tabs .subject-slot-action {
+    margin: 0;
+  }
+}
+
+.mobile-tabs .subject-identity h2:not(.session-overview *) {
+  display: none;
+}
+.mobile-actions .subject-slot-action {
+  margin: 0;
+  .subject-booking-actions {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .subject-booked {
+    flex: 1 1 auto;
+    font-size: 13px;
+    padding-inline: 4px;
+  }
+  .ant-btn {
+    flex: 1 1 auto;
+    padding-inline: 8px;
+    font-size: 14px;
+  }
+}

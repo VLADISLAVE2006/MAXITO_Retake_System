@@ -1,3 +1,5 @@
+import { MobileTabs } from "@/components/layout/MobileTabs";
+import { useMobileLayout } from "@/components/layout/useMobileLayout";
 import { useState } from "react";
 import { useSubjectRegistration } from "./useSubjectRegistration";
 import { Alert, Breadcrumb, Button, Empty, Modal, Result, Spin } from "antd";
@@ -95,6 +97,91 @@ function SubjectDetails({
   const alreadyBooked = selected !== undefined && selected.id === bookingSlot?.id;
   const disabled = !selected || entry.expired || entry.status === "blocked" || submitting;
 
+  const mobile = useMobileLayout();
+  const [tab, setTab] = useState(searchParams.has("slot") ? "dates" : "subject");
+  const overview = <SubjectOverview entry={entry} booking={bookingSlot} />;
+  const action = (
+    <div className="subject-slot-action">
+      {alreadyBooked ? (
+        <div className="subject-booking-actions">
+          <p className="subject-booked" role="status">
+            Вы записаны
+          </p>
+          <Button loading={submitting} onClick={() => void handleCancel()}>
+            Отменить запись
+          </Button>
+        </div>
+      ) : (
+        <Button
+          type="primary"
+          size="large"
+          block
+          loading={submitting}
+          disabled={disabled}
+          onClick={() => {
+            if (!selected) return;
+            if (activeReg) setMoving(true);
+            else void handleBookOrTransfer(Number(selected.id));
+          }}
+        >
+          {activeReg ? "Перенести сюда" : "Записаться"}
+        </Button>
+      )}
+    </div>
+  );
+  const dates = (
+    <>
+      {" "}
+      {loading ? (
+        <div style={{ display: "grid", placeItems: "center", padding: 32 }}>
+          <Spin />
+        </div>
+      ) : day !== undefined ? (
+        <div className="subject-schedule">
+          <ScheduleTimeline
+            day={day}
+            entries={allOptions}
+            onSlot={(s) => {
+              setViewedDay(undefined);
+              setSelectedId(s.id);
+            }}
+            onDay={setViewedDay}
+          />
+          <section className="schedule-timeline" aria-label="Варианты пересдачи">
+            {!mobile && action}
+            {allOptions.map((slot) => {
+              const raw = available.find((item) => String(item.id) === slot.id);
+              return (
+                <SlotCard
+                  key={slot.id}
+                  slot={slot}
+                  selected={slot.id === selected?.id}
+                  booked={slot.id === bookingSlot?.id}
+                  note={raw ? retakeNote(raw) : "Текущая запись"}
+                  onSelect={() => {
+                    setSelectedId(slot.id);
+                    setViewedDay(undefined);
+                  }}
+                />
+              );
+            })}
+          </section>
+        </div>
+      ) : (
+        <Empty
+          className="subject-empty"
+          image={Empty.PRESENTED_IMAGE_SIMPLE}
+          description={
+            entry.expired
+              ? "Срок записи истёк"
+              : entry.status === "blocked"
+                ? "Даты станут доступны после набора порога"
+                : "Нет доступных дат пересдачи"
+          }
+        />
+      )}
+    </>
+  );
   return (
     <>
       <Breadcrumb
@@ -112,81 +199,34 @@ function SubjectDetails({
           </Link>
           <h1>{entry.subject}</h1>
         </div>
-        <SubjectOverview entry={entry} booking={bookingSlot} />
+
         {error && <Alert type="error" message={error} showIcon />}
-        {loading ? (
-          <div style={{ display: "grid", placeItems: "center", padding: 32 }}>
-            <Spin />
-          </div>
-        ) : day !== undefined ? (
-          <div className="subject-schedule">
-            <ScheduleTimeline
-              day={day}
-              entries={allOptions}
-              onSlot={(s) => {
-                setViewedDay(undefined);
-                setSelectedId(s.id);
-              }}
-              onDay={setViewedDay}
+        {mobile && day !== undefined ? (
+          <>
+            <MobileTabs
+              activeKey={tab}
+              onChange={setTab}
+              items={[
+                { key: "subject", label: "О предмете", children: overview },
+                { key: "dates", label: "Дата и время", children: dates },
+              ]}
             />
-            <section className="schedule-timeline" aria-label="Варианты пересдачи">
-              <div className="subject-slot-action">
-                {alreadyBooked ? (
-                  <div className="subject-booking-actions">
-                    <p className="subject-booked" role="status">
-                      Вы записаны
-                    </p>
-                    <Button loading={submitting} onClick={() => void handleCancel()}>
-                      Отменить запись
-                    </Button>
-                  </div>
-                ) : (
-                  <Button
-                    type="primary"
-                    size="large"
-                    block
-                    loading={submitting}
-                    disabled={disabled}
-                    onClick={() => {
-                      if (!selected) return;
-                      if (activeReg) setMoving(true);
-                      else void handleBookOrTransfer(Number(selected.id));
-                    }}
-                  >
-                    {activeReg ? "Перенести сюда" : "Записаться"}
-                  </Button>
+            {tab === "dates" && !loading && (
+              <div className="mobile-actions">
+                {selected && (
+                  <span>
+                    {formatIsoDateRu(selected.date)} · {selected.timeLabel}
+                  </span>
                 )}
+                {action}
               </div>
-              {allOptions.map((slot) => {
-                const raw = available.find((item) => String(item.id) === slot.id);
-                return (
-                  <SlotCard
-                    key={slot.id}
-                    slot={slot}
-                    selected={slot.id === selected?.id}
-                    booked={slot.id === bookingSlot?.id}
-                    note={raw ? retakeNote(raw) : "Текущая запись"}
-                    onSelect={() => {
-                      setSelectedId(slot.id);
-                      setViewedDay(undefined);
-                    }}
-                  />
-                );
-              })}
-            </section>
-          </div>
+            )}
+          </>
         ) : (
-          <Empty
-            className="subject-empty"
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={
-              entry.expired
-                ? "Срок записи истёк"
-                : entry.status === "blocked"
-                  ? "Даты станут доступны после набора порога"
-                  : "Нет доступных дат пересдачи"
-            }
-          />
+          <>
+            {overview}
+            {dates}
+          </>
         )}
       </div>
       {selected && (

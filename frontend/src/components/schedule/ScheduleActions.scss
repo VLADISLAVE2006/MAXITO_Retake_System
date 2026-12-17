@@ -1,0 +1,15 @@
+.schedule-summary-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.schedule-summary-actions .ant-btn {
+  height: auto;
+  min-height: 38px;
+  padding-block: 6px;
+  border-radius: 10px;
+  box-shadow: none;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: normal;
+}
