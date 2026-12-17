@@ -10,7 +10,8 @@ from app.models import (DayRetake, Discipline, Registration, Role, ScheduleLesso
                         SchedulePeriod, Student, StudentDebt, Teacher, TimeSlot, User)
 
 
-def test_sample_seed_is_repeatable_and_keeps_existing_data():
+@pytest.mark.parametrize('offset', range(7))
+def test_sample_seed_is_repeatable_and_keeps_existing_data(offset):
     from scripts.seed_sample import PASSWORD, seed_sample
 
     engine = create_engine('sqlite://')
@@ -21,12 +22,15 @@ def test_sample_seed_is_repeatable_and_keeps_existing_data():
                     for i in range(1, 8)])
         db.add(SchedulePeriod(id=1, start_date=date(2026, 1, 1), end_date=date(2027, 1, 1)))
         db.commit()
-        assert seed_sample(db, date(2026, 12, 16)) is True
+        today = date(2026, 12, 16) + timedelta(days=offset)
+        assert seed_sample(db, today) is True
+        for model in (ScheduleLesson, DayRetake):
+            assert all(day.weekday() != 6 for day in db.scalars(select(model.date)))
         db.commit()
         assert set(db.scalars(select(Discipline.sdo_url))) == {'https://online-edu.mirea.ru/'}
         before = {model: db.scalar(select(func.count()).select_from(model)) for model in
                   (User, Discipline, StudentDebt, ScheduleLesson, DayRetake, Registration)}
-        assert seed_sample(db, date(2026, 12, 17)) is False
+        assert seed_sample(db, today + timedelta(days=1)) is False
         db.commit()
         assert before == {model: db.scalar(select(func.count()).select_from(model)) for model in before}
         assert {9, 10, 42} <= set(db.scalars(select(StudentDebt.current_points)))

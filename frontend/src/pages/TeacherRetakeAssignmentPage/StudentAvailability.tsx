@@ -7,12 +7,13 @@ interface AvailabilityProps {
 export function SlotAvailability({ percent }: AvailabilityProps) {
   if (percent === undefined) return <small>Загрузка…</small>;
   if (percent === null) return <small>Нет данных</small>;
+  const rounded = Math.round(percent);
   return (
     <>
-      <strong>{percent.toLocaleString("ru")}%</strong>
+      <strong>{rounded}%</strong>
       <Progress
         aria-label="Доступность студентов"
-        percent={percent}
+        percent={rounded}
         showInfo={false}
         strokeColor="var(--accent-main)"
         size={["100%", 5]}

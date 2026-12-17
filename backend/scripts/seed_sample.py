@@ -23,6 +23,11 @@ PEOPLE = [
 ]
 
 
+def study_day(start, offset):
+    weeks, weekday = divmod(start.weekday() + offset, 6)
+    return start + timedelta(days=weeks * 7 + weekday - start.weekday())
+
+
 def seed_archived_retakes(db, today):
     samples = [
         ('anna.sokolova@example.invalid', 'Алгоритмы и структуры данных', 'teacher.orlov@example.invalid', 1, 28, 'ТЕСТ-АРХИВ-01 В-78'),
@@ -133,7 +138,7 @@ def seed_recommendation_examples(db, today):
 
     def retake(subject, teacher, day, number, room, capacity, participants=()):
         row = DayRetake(discipline_id=subject.id, responsible_teacher_id=teacher.id, created_by=admin,
-                        date=today + timedelta(days=day), time_slot_id=slots[number], aud_number=room,
+                        date=study_day(today, day - 1), time_slot_id=slots[number], aud_number=room,
                         projected_count=capacity, status='scheduled')
         db.add(row)
         db.flush()
@@ -156,7 +161,7 @@ def seed_recommendation_examples(db, today):
         for offset, group_id in enumerate(group_ids):
             db.add(ScheduleLesson(group_id=group_id, discipline_id=subject.id, teacher_id=teacher.id,
                                   time_slot_id=slots[(number + offset - 1) % 7 + 1],
-                                  date=today + timedelta(days=day), aud_number=f'Д-{201 + offset} В-78',
+                                  date=study_day(today, day - 1), aud_number=f'Д-{201 + offset} В-78',
                                   lesson_type=kind))
     db.flush()
     return True
@@ -211,9 +216,9 @@ def seed_group_lessons(db):
                            .where(DayRetake.status == 'scheduled')))
     created = False
     for day, first, kinds in [
-        (0, 1, ('lecture', 'practice', 'laboratory')),
-        (1, 2, ('practice', 'lecture')),
-        (2, 1, ('laboratory', 'practice')),
+        (1, 1, ('lecture', 'practice', 'laboratory')),
+        (2, 2, ('practice', 'lecture')),
+        (3, 1, ('laboratory', 'practice')),
         (4, 2, ('lecture', 'laboratory')),
         (5, 1, ('practice', 'lecture', 'laboratory')),
         (6, 2, ('laboratory', 'practice')),
@@ -224,7 +229,7 @@ def seed_group_lessons(db):
         (12, 1, ('practice',)),
         (13, 1, ('lecture', 'laboratory', 'practice')),
     ]:
-        date = start + timedelta(days=day)
+        date = study_day(start, day - 1)
         for offset, group in enumerate(groups):
             for number, kind in enumerate(kinds, first + offset):
                 slot = slots[(number - 1) % 7 + 1]
@@ -242,6 +247,8 @@ def seed_group_lessons(db):
 
 
 def seed_sample(db, today):
+    if today.weekday() == 6:
+        today += timedelta(days=1)
     existing = set(db.scalars(select(User.email).where(User.email.in_([p[0] for p in PEOPLE]))))
     if existing == {p[0] for p in PEOPLE}:
         archived = seed_archived_retakes(db, today)
@@ -298,7 +305,7 @@ def seed_sample(db, today):
     db.flush()
     retakes = [DayRetake(discipline_id=subjects[d].id, responsible_teacher_id=teachers[t].id,
                          created_by=users['admin@example.invalid'].id, time_slot_id=slots[slot].id,
-                         date=today + timedelta(days=day), aud_number=room, projected_count=capacity,
+                         date=study_day(today, day - 1), aud_number=room, projected_count=capacity,
                          status='scheduled')
                for d, t, slot, day, room, capacity in ((0, 0, 1, 7, 'А-219 В-78', 1),
                    (0, 1, 2, 10, 'Б-301 В-78', 15), (1, 0, 2, 8, 'В-112 В-78', 15),
@@ -310,7 +317,7 @@ def seed_sample(db, today):
                 for i in (0, 4)])
     db.add_all([ScheduleLesson(group_id=groups[group].id, discipline_id=subjects[subject].id,
                 teacher_id=teachers[teacher].id, time_slot_id=slots[slot].id,
-                date=today + timedelta(days=day), aud_number=room, lesson_type=kind)
+                date=study_day(today, day - 1), aud_number=room, lesson_type=kind)
                 for group, subject, teacher, slot, day, room, kind in (
                     (0, 1, 0, 2, 7, 'В-112 В-78', 'lecture'),
                     (1, 2, 1, 3, 7, 'А-223 В-78', 'practice'),
