@@ -434,6 +434,14 @@ test("admin assigns a retake from the schedule using the teacher calendar", asyn
               blocks_retake: false,
             },
             { ...retake, date: "2026-12-17", event_type: "retake", blocks_retake: true },
+            {
+              ...retake,
+              date: "2026-12-17",
+              event_type: "lesson",
+              lesson_type: "laboratory",
+              time_slot: { ...slot, id: 2, para_number: 2 },
+              blocks_retake: false,
+            },
           ],
         },
       };
@@ -458,10 +466,21 @@ test("admin assigns a retake from the schedule using the teacher calendar", asyn
   await p.getByText(retake.teacher_name, { exact: true }).click();
   await p.locator(".lesson-header").getByText("ЛК", { exact: true }).waitFor();
   const days = p.locator(".week-days button");
-  assert.equal(await days.nth(3).locator("i").count(), 2);
+  const dots = days.nth(3).locator("i");
+  assert.deepEqual(await dots.evaluateAll((nodes) => nodes.map((n) => n.title)), [
+    "2 пара — Лабораторная работа",
+    "7 пара — Лекция",
+    "7 пара — Пересдача",
+  ]);
+  assert.equal(
+    await dots.evaluateAll(
+      (nodes) => new Set(nodes.map((n) => getComputedStyle(n).backgroundColor)).size,
+    ),
+    3,
+  );
   assert.equal(await days.nth(4).locator("i").count(), 0);
   assert.ok(await days.last().isDisabled());
-  assert.equal(await days.nth(5).getByTitle("Есть пары").count(), 1);
+  assert.equal(await days.nth(5).getByTitle("7 пара — Практика").count(), 1);
   const submit = p.getByRole("button", { name: "Назначить пересдачу" });
   assert.ok(await submit.isDisabled());
   await days.nth(5).click();
@@ -531,7 +550,7 @@ test("teacher compares availability before selecting a free slot", async (t) => 
   const cards = p.locator(".assignment-option");
   await cards.nth(0).getByText("80%").waitFor();
   await cards.nth(1).getByText("30%").waitFor();
-  assert.equal(await p.locator(".week-days button[aria-pressed=true] i").count(), 1);
+  assert.equal(await p.locator(".week-days button[aria-pressed=true] i").count(), 2);
   assert.equal(await cards.getByRole("progressbar").count(), 2);
   await cards.nth(2).getByText("Занято").waitFor();
   await cards.nth(1).getByRole("radio").check();

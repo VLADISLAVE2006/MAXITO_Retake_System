@@ -1,7 +1,8 @@
 import "@/pages/SubjectPage/SubjectPage.scss";
 import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
-import { eventKey } from "../useCalendar";
+import { lessonBadges } from "@/components/schedule/LessonCard/lessonBadges";
+import { eventKey, eventLabel } from "../useCalendar";
 import { SlotAvailability } from "./StudentAvailability";
 import { useRetakeAssignment, type AssignmentOptions } from "./useRetakeAssignment";
 import { Alert, Breadcrumb, Button, ConfigProvider, Input, Select, Tag } from "antd";
@@ -44,8 +45,7 @@ export function RetakeAssignmentForm(props: Props) {
     availability,
     lateSlots,
     week,
-    lessonDates,
-    retakeDates,
+    weekEvents,
     calendar,
     occupiedSlotIds,
     handleSubmit,
@@ -177,18 +177,23 @@ export function RetakeAssignmentForm(props: Props) {
             <div className="week-days">
               {weekdays.map((name, i) => {
                 const d = week[i];
-                const hasLessons = lessonDates.has(d);
-                const hasRetakes = retakeDates.has(d);
+                const dots = weekEvents
+                  .filter((e) => e.date === d)
+                  .sort((a, b) => a.time_slot.para_number - b.time_slot.para_number)
+                  .map((e) => {
+                    const type = e.event_type === "lesson" ? (e.lesson_type ?? "lesson") : "retake";
+                    const label = e.event_type === "lesson" ? eventLabel(e) : "Пересдача";
+                    return {
+                      color: lessonBadges[type][1],
+                      title: `${e.time_slot.para_number} пара — ${label}`,
+                    };
+                  });
                 return (
                   <button
                     key={name}
                     type="button"
                     aria-label={formatIsoDateRu(d)}
-                    aria-description={
-                      [hasLessons && "Есть пары", hasRetakes && "Есть пересдачи"]
-                        .filter(Boolean)
-                        .join(", ") || undefined
-                    }
+                    aria-description={dots.map((dot) => dot.title).join(", ") || undefined}
                     disabled={!canSelectDate(d)}
                     aria-pressed={date === d}
                     onClick={() => setDate(d)}
@@ -196,8 +201,9 @@ export function RetakeAssignmentForm(props: Props) {
                     {name}
                     <strong>{Number(d.slice(-2))}</strong>
                     <span>
-                      {hasLessons && <i title="Есть пары" />}
-                      {hasRetakes && <i className="booked-dot" title="Есть пересдачи" />}
+                      {dots.map(({ color, title }, index) => (
+                        <i key={index} title={title} style={{ backgroundColor: color }} />
+                      ))}
                     </span>
                   </button>
                 );

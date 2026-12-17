@@ -176,14 +176,18 @@ export function useRetakeAssignment({
     lateSlots,
     availability: showAvailability ? results : undefined,
     week,
-    lessonDates: new Set(
-      calendar.events.filter((e) => e.event_type === "lesson").map((e) => e.date),
-    ),
-    retakeDates: new Set(
-      [...myRetakes, ...calendar.events.filter((e) => e.event_type === "retake")].map(
-        (e) => e.date,
-      ),
-    ),
+    weekEvents: [
+      ...calendar.events,
+      ...myRetakes
+        .filter(
+          (r) =>
+            !calendar.events.some(
+              (e) =>
+                e.event_type === "retake" && e.date === r.date && e.time_slot.id === r.time_slot.id,
+            ),
+        )
+        .map((r) => ({ ...r, event_type: "retake" as const })),
+    ],
     calendar: { ...calendar, events },
     occupiedSlotIds,
     handleSubmit,
